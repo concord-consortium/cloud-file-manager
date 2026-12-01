@@ -316,9 +316,8 @@ import placeholderStorageTabView from '../views/placeholder-storage-tab-view'
 
 const PlaceholderStorageTab = createReactFactory(placeholderStorageTabView)
 
-// Shows a tab named for storage the app doesn't connect to (such as a partner's platform in a
-// demo) in the Open, Save and export dialogs. It never stores, opens or exports anything, and
-// its capabilities are never 'auto' and exclude resave, so it is never an autosave target.
+// A demo tab for storage the app doesn't connect to. It never stores, opens or exports anything;
+// no 'auto' capability and no resave keep it from being chosen automatically or autosaved to.
 class PlaceholderStorageProvider extends ProviderInterface {
   public static Name = 'placeholderStorage'
 
