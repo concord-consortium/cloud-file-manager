@@ -172,9 +172,7 @@ export interface CFMShareDialogSettings {
 }
 
 export interface CFMImportDialogSettings {
-  // leaves out the local-file tab, so the dialog has only the URL tab; explicit rather than
-  // inferred from providers lacking localFile, which would drop the tab for apps that already
-  // list providers without it
+  // leaves out the local-file tab, so the dialog has only the URL tab
   hideLocalFile?: boolean
 }
 
@@ -218,8 +216,7 @@ export interface CFMAppOptions {
   autoSaveInterval?: number
   appName?: string
   appVersion?: string
-  // a second logo shown in the menu bar after the app's About button, outside it, since the
-  // button's aria-label would hide its alt text; not focusable and hidden if it fails to load
+  // a second logo shown in the menu bar after the app's About button; hidden if it fails to load
   secondaryLogo?: CFMSecondaryLogo
   appBuildNum?: string
   // If appOrMenuElemId is set and usingIframe is true, then the CFM presents

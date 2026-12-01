@@ -44,6 +44,6 @@ A stand-in for storage the app doesn't connect to, such as a partner's platform 
 { name: "placeholderStorage", displayName: "Example Science Online" }
 ```
 
-Its tab appears in the Open, Save, Save As and export dialogs, at its place in the providers list. The tab says "Files saved to `<displayName>` would appear here. Saving isn't available in this demo." and has only a Cancel button. It never stores, opens or exports anything and is never an autosave target. It is left out of the default providers an app gets when it lists none, so only an app that names it shows it. A `#file=placeholderStorage:<name>` link shows the usual "no provider" message.
+Its tab appears in the Open, Save, Save As, Make a Copy and export dialogs, at its place in the providers list. The tab says "Files saved to `<displayName>` would appear here. Saving isn't available in this demo." and has only a Cancel button. It never stores, opens or exports anything and is never an autosave target; a host that calls its save, load or list directly gets that message back as the callback's error. Only one placeholder tab is supported: list it once. It is left out of the default providers an app gets when it lists none, so only an app that names it shows it. A `#file=placeholderStorage:<name>` link shows the usual "no provider" message.
 
 ## TODO: add info on each of the other providers
