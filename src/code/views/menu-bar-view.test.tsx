@@ -746,7 +746,7 @@ describe('MenuBarView', () => {
 
   describe('secondary logo', () => {
     const kMarkup = '<img src=x onerror=alert(1)>'
-    const renderWithSecondaryLogo = (secondaryLogo?: { url: string, alt: string }) => render(
+    const menuBarWithSecondaryLogo = (secondaryLogo?: { url: string, alt: string }) => (
       <MenuBarView
         client={createMockClient({
           appOptions: { appIcon: '/test-icon.png', appName: 'CODAP', secondaryLogo, ui: { menuBar: {} } }
@@ -756,6 +756,8 @@ describe('MenuBarView', () => {
         filename="test-doc"
       />
     )
+    const renderWithSecondaryLogo = (secondaryLogo?: { url: string, alt: string }) =>
+      render(menuBarWithSecondaryLogo(secondaryLogo))
 
     it('renders after the About button, outside it, with its own alt text', () => {
       renderWithSecondaryLogo({ url: '/partner.png', alt: 'Example Partner' })
@@ -786,6 +788,13 @@ describe('MenuBarView', () => {
       renderWithSecondaryLogo({ url: '/missing.png', alt: 'Example Partner' })
       fireEvent.error(screen.getByTestId('cfm-menu-bar-secondary-logo'))
       expect(screen.queryByTestId('cfm-menu-bar-secondary-logo')).not.toBeInTheDocument()
+    })
+
+    it('shows a new url after an earlier one failed to load', () => {
+      const { rerender } = renderWithSecondaryLogo({ url: '/missing.png', alt: 'Example Partner' })
+      fireEvent.error(screen.getByTestId('cfm-menu-bar-secondary-logo'))
+      rerender(menuBarWithSecondaryLogo({ url: '/partner.png', alt: 'Example Partner' }))
+      expect(screen.getByTestId('cfm-menu-bar-secondary-logo')).toHaveAttribute('src', '/partner.png')
     })
 
     it.each([

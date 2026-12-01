@@ -77,7 +77,7 @@ const MenuBar: React.FC<MenuBarProps> = ({
   const [editingInitialFilename, setEditingInitialFilename] = useState(false)
   const [filename, setFilename] = useState(() => getFilename(propFilename))
   const [editableFilename, setEditableFilename] = useState(() => getFilename(propFilename))
-  const [secondaryLogoFailed, setSecondaryLogoFailed] = useState(false)
+  const [failedSecondaryLogoUrl, setFailedSecondaryLogoUrl] = useState<string>()
   const [initialEditableFilename] = useState(() => getFilename(propFilename))
 
   const filenameRef = useRef<HTMLInputElement>(null)
@@ -434,13 +434,13 @@ const MenuBar: React.FC<MenuBarProps> = ({
             <img className="logo-focus-ring" src={client.appOptions.appFocusRingIcon} alt="" aria-hidden="true" />
           )}
         </button>
-        {secondaryLogo?.url && !secondaryLogoFailed && (
+        {secondaryLogo?.url && secondaryLogo.url !== failedSecondaryLogoUrl && (
           <img
             className="secondary-logo"
             data-testid="cfm-menu-bar-secondary-logo"
             src={secondaryLogo.url}
             alt={secondaryLogo.alt}
-            onError={() => setSecondaryLogoFailed(true)}
+            onError={() => setFailedSecondaryLogoUrl(secondaryLogo.url)}
           />
         )}
         {options.info && (
