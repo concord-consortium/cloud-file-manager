@@ -34,6 +34,13 @@ export interface CFMShareDialogSettings {
   serverUrlLabel?: string
 }
 
+export interface CFMImportDialogSettings {
+  // leaves out the local-file tab, so the dialog has only the URL tab; explicit rather than
+  // inferred from providers lacking localFile, which would drop the tab for apps that already
+  // list providers without it
+  hideLocalFile?: boolean
+}
+
 export interface CFMUIMenuOptions {
   className?: string
   // null => no menu; undefined => default menu
@@ -54,6 +61,7 @@ export interface CFMUIOptions extends CFMUIMenuOptions {
   // if true, adds `beforeunload` handler to request confirmation before leaving page
   confirmCloseIfDirty?: boolean
   shareDialog?: CFMShareDialogSettings
+  importDialog?: CFMImportDialogSettings
   clientToolBarPosition?: "top" | "left"
 }
 

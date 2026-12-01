@@ -609,9 +609,10 @@ describe('PlaceholderStorageProvider', () => {
 ```tsx
 import React from 'react'
 import { render, screen } from '@testing-library/react'
+import { CFMImportDialogSettings } from '../app-options'
 import ImportTabbedDialog from './import-tabbed-dialog-view'
 
-const renderImportDialog = (importDialog?: { hideLocalFile?: boolean }) => {
+const renderImportDialog = (importDialog?: CFMImportDialogSettings) => {
   const client = { alert: jest.fn(), appOptions: { ui: { importDialog } } }
   render(<ImportTabbedDialog dialog={{ callback: jest.fn() }} close={jest.fn()} client={client} />)
 }

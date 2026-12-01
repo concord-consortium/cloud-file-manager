@@ -5,6 +5,7 @@ import ModalTabbedDialog from './modal-tabbed-dialog-view'
 import LocalFileTab from './local-file-tab-list-view'
 import UrlTab from './url-tab-view'
 import { CloudMetadata } from '../providers/provider-interface'
+import { CFMImportDialogSettings } from '../app-options'
 
 interface ImportTabbedDialogProps {
   dialog: {
@@ -13,6 +14,11 @@ interface ImportTabbedDialogProps {
   close: () => void
   client: {
     alert: (message: string) => void
+    appOptions?: {
+      ui?: {
+        importDialog?: CFMImportDialogSettings
+      }
+    }
   }
 }
 
@@ -39,7 +45,8 @@ const ImportTabbedDialog: React.FC<ImportTabbedDialogProps> = ({ dialog, close, 
     dialog.callback?.({ url, via })
   }
 
-  const tabs = [
+  const hideLocalFile = client.appOptions?.ui?.importDialog?.hideLocalFile
+  const allTabs = [
     TabbedPanel.Tab({
       label: tr("~IMPORT.LOCAL_FILE"),
       key: 'local-file',
@@ -64,6 +71,7 @@ const ImportTabbedDialog: React.FC<ImportTabbedDialogProps> = ({ dialog, close, 
       )
     })
   ]
+  const tabs = hideLocalFile ? allTabs.filter(tab => tab.key !== 'local-file') : allTabs
 
   return (
     <ModalTabbedDialog
