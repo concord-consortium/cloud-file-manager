@@ -439,7 +439,7 @@ const MenuBar: React.FC<MenuBarProps> = ({
             className="secondary-logo"
             data-testid="cfm-menu-bar-secondary-logo"
             src={secondaryLogo.url}
-            alt={secondaryLogo.alt}
+            alt={secondaryLogo.alt ?? ''}
             onError={() => setFailedSecondaryLogoUrl(secondaryLogo.url)}
           />
         )}

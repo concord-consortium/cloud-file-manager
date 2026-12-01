@@ -9,7 +9,7 @@ const MenuBarView = MenuBarViewComponent as unknown as React.ComponentType<{
       appIcon?: string
       appName?: string
       appFocusRingIcon?: string
-      secondaryLogo?: { url: string, alt: string }
+      secondaryLogo?: { url: string, alt?: string }
       ui: {
         menuBar?: {
           subMenuExpandIcon?: string
@@ -746,7 +746,7 @@ describe('MenuBarView', () => {
 
   describe('secondary logo', () => {
     const kMarkup = '<img src=x onerror=alert(1)>'
-    const menuBarWithSecondaryLogo = (secondaryLogo?: { url: string, alt: string }) => (
+    const menuBarWithSecondaryLogo = (secondaryLogo?: { url: string, alt?: string }) => (
       <MenuBarView
         client={createMockClient({
           appOptions: { appIcon: '/test-icon.png', appName: 'CODAP', secondaryLogo, ui: { menuBar: {} } }
@@ -756,7 +756,7 @@ describe('MenuBarView', () => {
         filename="test-doc"
       />
     )
-    const renderWithSecondaryLogo = (secondaryLogo?: { url: string, alt: string }) =>
+    const renderWithSecondaryLogo = (secondaryLogo?: { url: string, alt?: string }) =>
       render(menuBarWithSecondaryLogo(secondaryLogo))
 
     it('renders after the About button, outside it, with its own alt text', () => {
@@ -788,6 +788,21 @@ describe('MenuBarView', () => {
       renderWithSecondaryLogo({ url: '/missing.png', alt: 'Example Partner' })
       fireEvent.error(screen.getByTestId('cfm-menu-bar-secondary-logo'))
       expect(screen.queryByTestId('cfm-menu-bar-secondary-logo')).not.toBeInTheDocument()
+    })
+
+    it('stays hidden when it re-renders with the url that failed', () => {
+      const { rerender } = renderWithSecondaryLogo({ url: '/missing.png', alt: 'Example Partner' })
+      fireEvent.error(screen.getByTestId('cfm-menu-bar-secondary-logo'))
+      rerender(menuBarWithSecondaryLogo({ url: '/missing.png', alt: 'Example Partner' }))
+      expect(screen.queryByTestId('cfm-menu-bar-secondary-logo')).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['an empty alt', ''],
+      ['no alt', undefined]
+    ])('is decorative with %s', (_label, alt) => {
+      renderWithSecondaryLogo({ url: '/partner.png', alt })
+      expect(screen.getByTestId('cfm-menu-bar-secondary-logo')).toHaveAttribute('alt', '')
     })
 
     it('shows a new url after an earlier one failed to load', () => {
