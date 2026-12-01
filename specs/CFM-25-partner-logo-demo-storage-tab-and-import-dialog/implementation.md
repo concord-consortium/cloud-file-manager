@@ -755,12 +755,12 @@ describe('ImportTabbedDialog', () => {
  This provider only supports the export capability. This export capability is only enabled if the url param `saveSecondaryFileViaPostMessage` is set. So adding this provider to the CFM config will have no effect if the the URL parameter is not also set. 
  
 +## placeholderStorage
-+A stand-in for storage the app doesn't connect to, such as a partner's platform in a demo. Turn it on with an entry in the client's providers, where `displayName` names the storage:
++A stand-in for storage the app doesn't connect to, such as a partner's platform in a demo. Turn it on with an entry in the client's providers, where `displayName` names the storage (without it the tab is labeled "Placeholder Storage"):
 +```js
 +{ name: "placeholderStorage", displayName: "Example Science Online" }
 +```
 +
-+Its tab appears in the Open, Save, Save As and export dialogs, at its place in the providers list. The tab says "Files saved to <displayName> would appear here. Saving isn't available in this demo." and has only a Cancel button. It never stores, opens or exports anything and is never an autosave target. A `#file=placeholderStorage:<name>` link shows the usual "no provider" message.
++Its tab appears in the Open, Save, Save As and export dialogs, at its place in the providers list. The tab says "Files saved to `<displayName>` would appear here. Saving isn't available in this demo." and has only a Cancel button. It never stores, opens or exports anything and is never an autosave target. A `#file=placeholderStorage:<name>` link shows the usual "no provider" message.
 +
  ## TODO: add info on each of the other providers
 \ No newline at end of file
