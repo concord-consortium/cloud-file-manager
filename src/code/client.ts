@@ -732,7 +732,7 @@ class CloudFileManagerClient {
             this._setState({ failures, showingSaveAlert: true })
             let error = err.toString()
             if (this.isAutoSaving()) {
-              error = `${error}<br><br>${tr("~FILE_STATUS.CONTINUE_SAVE")}`
+              error = `${error}\n\n${tr("~FILE_STATUS.CONTINUE_SAVE")}`
             }
             return this.alert(error, () => {
               this._setState({ showingSaveAlert: false })
