@@ -24,25 +24,38 @@ describe('AlertDialogView', () => {
       <AlertDialogView message={'<img src=x onerror=alert(1)> and <strong>bold</strong> &amp;'} />
     )
     const messageDiv = screen.getByTestId('cfm-dialog-alert-message')
+    expect(messageDiv).toHaveClass('alert-dialog-message')
+    expect(messageDiv).not.toHaveClass('multi-line')
     expect(messageDiv.textContent).toBe('<img src=x onerror=alert(1)> and <strong>bold</strong> &amp;')
     expect(messageDiv.children).toHaveLength(0)
   })
 
-  it('turns <br> into line breaks', () => {
+  it('turns <br> and newlines into line break elements and left-aligns the message', () => {
     render(
-      <AlertDialogView message="First.<br><BR/>Second.<br />Third." />
+      <AlertDialogView message={'First.<br><BR/>Second.<br />Third.\nFourth.'} />
     )
-    expect(screen.getByTestId('cfm-dialog-alert-message').textContent).toBe('First.\n\nSecond.\nThird.')
+    const messageDiv = screen.getByTestId('cfm-dialog-alert-message')
+    expect(messageDiv.innerHTML).toBe('First.<br><br>Second.<br>Third.<br>Fourth.')
+    expect(messageDiv).toHaveClass('multi-line')
+  })
+
+  it('ignores a trailing newline', () => {
+    render(
+      <AlertDialogView message={'One line.\n'} />
+    )
+    const messageDiv = screen.getByTestId('cfm-dialog-alert-message')
+    expect(messageDiv.innerHTML).toBe('One line.')
+    expect(messageDiv).not.toHaveClass('multi-line')
   })
 
   it('shows a non-string message as its string form, and nothing for null', () => {
     const { unmount } = render(
-      <AlertDialogView message={new Error('Save failed') as unknown as string} />
+      <AlertDialogView message={new Error('Save failed')} />
     )
     expect(screen.getByTestId('cfm-dialog-alert-message').textContent).toBe('Error: Save failed')
     unmount()
     render(
-      <AlertDialogView message={null as unknown as string} />
+      <AlertDialogView message={null} />
     )
     expect(screen.getByTestId('cfm-dialog-alert-message').textContent).toBe('')
   })

@@ -39,25 +39,38 @@ describe('ConfirmDialogView', () => {
       <ConfirmDialogView message={'<img src=x onerror=alert(1)> and <em>important</em> &amp;'} />
     )
     const messageDiv = screen.getByTestId('cfm-dialog-confirm-message')
+    expect(messageDiv).toHaveClass('confirm-dialog-message')
+    expect(messageDiv).not.toHaveClass('multi-line')
     expect(messageDiv.textContent).toBe('<img src=x onerror=alert(1)> and <em>important</em> &amp;')
     expect(messageDiv.children).toHaveLength(0)
   })
 
-  it('turns <br> into line breaks', () => {
+  it('turns <br> and newlines into line break elements and left-aligns the message', () => {
     render(
-      <ConfirmDialogView message="First.<br><BR/>Second.<br />Third." />
+      <ConfirmDialogView message={'First.<br><BR/>Second.<br />Third.\nFourth.'} />
     )
-    expect(screen.getByTestId('cfm-dialog-confirm-message').textContent).toBe('First.\n\nSecond.\nThird.')
+    const messageDiv = screen.getByTestId('cfm-dialog-confirm-message')
+    expect(messageDiv.innerHTML).toBe('First.<br><br>Second.<br>Third.<br>Fourth.')
+    expect(messageDiv).toHaveClass('multi-line')
+  })
+
+  it('ignores a trailing newline', () => {
+    render(
+      <ConfirmDialogView message={'One line.\n'} />
+    )
+    const messageDiv = screen.getByTestId('cfm-dialog-confirm-message')
+    expect(messageDiv.innerHTML).toBe('One line.')
+    expect(messageDiv).not.toHaveClass('multi-line')
   })
 
   it('shows a non-string message as its string form, and nothing for null', () => {
     const { unmount } = render(
-      <ConfirmDialogView message={new Error('Save failed') as unknown as string} />
+      <ConfirmDialogView message={new Error('Save failed')} />
     )
     expect(screen.getByTestId('cfm-dialog-confirm-message').textContent).toBe('Error: Save failed')
     unmount()
     render(
-      <ConfirmDialogView message={null as unknown as string} />
+      <ConfirmDialogView message={null} />
     )
     expect(screen.getByTestId('cfm-dialog-confirm-message').textContent).toBe('')
   })
