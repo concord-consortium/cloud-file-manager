@@ -1,4 +1,5 @@
 import { Base64 } from "js-base64"
+import getHashParam from "../utils/get-hash-param"
 import { codapLaunchUrl, kDefaultCodapUrl, withLaunchParams } from "./codap-launch-url"
 
 const documentServer = "documentServer=https%3A%2F%2Fdocument-store.concord.org%2F"
@@ -29,11 +30,25 @@ describe("codapLaunchUrl", () => {
     }
   })
 
-  it("keeps the fragment as written", () => {
+  it("encodes the whole fragment, = and : included", () => {
     expect(codapLaunchUrl("https://codap.concord.org/app/#file=examples:Mammals"))
-      .toBe(`https://codap.concord.org/app/?${documentServer}#file=examples:Mammals`)
+      .toBe(`https://codap.concord.org/app/?${documentServer}#file%3Dexamples%3AMammals`)
     expect(codapLaunchUrl("https://codap.concord.org/app/?a=1#shared=abc%20def"))
-      .toBe(`https://codap.concord.org/app/?a=1&${documentServer}#shared=abc%20def`)
+      .toBe(`https://codap.concord.org/app/?a=1&${documentServer}#shared%3Dabc%20def`)
+    expect(codapLaunchUrl("https://codap.concord.org/app/?documentServer=x#copy=a(1)"))
+      .toBe("https://codap.concord.org/app/?documentServer=x#copy%3Da%281%29")
+    expect(codapLaunchUrl("https://codap.concord.org/app/#file=a%2Bb+c"))
+      .toBe(`https://codap.concord.org/app/?${documentServer}#file%3Da%2Bb%20c`)
+    expect(codapLaunchUrl("https://codap.concord.org/app/#file=%E0%A4%A"))
+      .toBe(`https://codap.concord.org/app/?${documentServer}#file%3D%25E0%25A4%25A`)
+  })
+
+  it("leaves no hash parameter for CFM to open ahead of the LARA launch state", () => {
+    const launchUrl = codapLaunchUrl("https://codap.concord.org/app/#file=examples:Mammals&shared=abc")
+    window.location.hash = new URL(launchUrl).hash
+    expect(window.location.hash).not.toBe("")
+    expect(getHashParam("file")).toBeNull()
+    expect(getHashParam("shared")).toBeNull()
   })
 })
 

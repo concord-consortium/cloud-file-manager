@@ -5,10 +5,27 @@ const kDocumentServerUrl = "https://document-store.concord.org/"
 
 const paramName = (pair: string) => new URLSearchParams(pair).keys().next().value
 
+const strictEncode = (text: string) =>
+  encodeURIComponent(text).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+
+const safeDecode = (text: string) => {
+  try {
+    return decodeURIComponent(text.replace(/\+/g, " "))
+  } catch {
+    return text
+  }
+}
+
+// Encodes the fragment, `=` included, so CFM's hash reader in CODAP (`utils/get-hash-param.ts`), which splits on
+// `&` and `=` before decoding, finds no `file` or `shared` in it: either would open ahead of the LARA launch state
+// and skip the student's saved run.
+function withInertFragment(url: string) {
+  const hashStart = url.indexOf("#")
+  return hashStart < 0 ? url : `${url.slice(0, hashStart)}#${strictEncode(safeDecode(url.slice(hashStart + 1)))}`
+}
+
 // Adds `name=value` to the URL's query and leaves the rest of the URL exactly as written.
 // When the query already has `name`, `replace` decides whether the new value replaces it or the URL is returned as is.
-// The fragment in particular must not be re-encoded: CFM's hash reader in CODAP (`utils/get-hash-param.ts`)
-// splits it on `&` and `=` before decoding, so `#file%3Dexamples%3AMammals` finds no `file` parameter.
 function addQueryParam(url: string, name: string, value: string, replace: boolean) {
   const hashStart = url.indexOf("#")
   const beforeHash = hashStart < 0 ? url : url.slice(0, hashStart)
@@ -24,7 +41,7 @@ function addQueryParam(url: string, name: string, value: string, replace: boolea
 }
 
 export function codapLaunchUrl(server?: string) {
-  return addQueryParam(server || kDefaultCodapUrl, "documentServer", kDocumentServerUrl, false)
+  return withInertFragment(addQueryParam(server || kDefaultCodapUrl, "documentServer", kDocumentServerUrl, false))
 }
 
 export function withLaunchParams(launchUrl: string, launchParams: Record<string, any>) {
