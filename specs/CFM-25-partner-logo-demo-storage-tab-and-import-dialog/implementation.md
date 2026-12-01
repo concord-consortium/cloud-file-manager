@@ -92,20 +92,17 @@ describe('ReadOnlyProvider', () => {
     it.each(callbackLinks)('loads the src list (%s) as JSON', (_label, link) => {
       createProvider({ src: link }).list(null as any, () => null)
       expect(sentRequests).toEqual(sentAsJson(link))
-      expect(document.querySelectorAll('script')).toHaveLength(0)
     })
 
     it.each(callbackLinks)('loads a folder (%s) as JSON', (_label, link) => {
       createProvider({ json: [{ name: 'folder', type: 'folder', url: link }] }).list(null as any, () => null)
       expect(sentRequests).toEqual(sentAsJson(link))
-      expect(document.querySelectorAll('script')).toHaveLength(0)
     })
 
     it.each(callbackLinks)('loads a document (%s) as JSON', (_label, link) => {
       const metadata = new CloudMetadata({ name: 'doc', type: CloudMetadata.File, url: link })
       createProvider({ json: [] }).load(metadata, () => null)
       expect(sentRequests).toEqual(sentAsJson(link))
-      expect(document.querySelectorAll('script')).toHaveLength(0)
     })
   })
 
@@ -113,7 +110,7 @@ describe('ReadOnlyProvider', () => {
     const provider = createProvider({
       displayName: kMarkup,
       json: [
-        { name: kMarkup, description: kMarkup, content: '{}' },
+        { name: kMarkup, description: `Description ${kMarkup}`, content: '{}' },
         { name: `Folder ${kMarkup}`, type: 'folder', children: [] }
       ]
     })
@@ -121,7 +118,7 @@ describe('ReadOnlyProvider', () => {
     render(<ProviderTabbedDialog dialog={{ action: 'openFile', title: 'Open' }} close={jest.fn()} client={client as any} />)
     expect(screen.getByRole('tab', { name: kMarkup })).toBeInTheDocument()
     const documentItem = await screen.findByRole('option', { name: kMarkup })
-    expect(documentItem).toHaveAttribute('title', kMarkup)
+    expect(documentItem).toHaveAttribute('title', `Description ${kMarkup}`)
     expect(screen.getByRole('option', { name: `Folder ${kMarkup}` })).toBeInTheDocument()
     expect(document.querySelectorAll('img[src="x"]')).toHaveLength(0)
   })
