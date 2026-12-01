@@ -182,11 +182,13 @@ class CloudFileManagerClient {
       }
     }
 
-    // default to all providers if none specified
+    // default to all providers if none specified, except the demo-only placeholder, which an app must name
     if (!this.appOptions.providers) {
       this.appOptions.providers = []
       for (providerName of Object.keys(allProviders || {})) {
-        appOptions.providers.push(providerName)
+        if (providerName !== PlaceholderStorageProvider.Name) {
+          appOptions.providers.push(providerName)
+        }
       }
     }
 

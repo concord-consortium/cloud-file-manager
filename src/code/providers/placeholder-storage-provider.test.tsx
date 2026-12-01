@@ -38,6 +38,19 @@ describe('PlaceholderStorageProvider', () => {
     expect(client.state.availableProviders[0].displayName).toBe(kLabel)
   })
 
+  it('is left out of the default providers when an app names none', () => {
+    const { getInitInteractiveMessage } = jest.requireMock('@concord-consortium/lara-interactive-api')
+    getInitInteractiveMessage.mockImplementation(() => new Promise(() => undefined))
+    const client = new CloudFileManagerClient()
+    jest.spyOn(client, 'alert').mockImplementation(() => undefined)
+    client.setAppOptions({})
+    const names = client.state.availableProviders.map(provider => provider.name)
+    expect(names).toContain('localFile')
+    expect(names).not.toContain('placeholderStorage')
+    expect(client.providers.placeholderStorage).toBeUndefined()
+    getInitInteractiveMessage.mockReset()
+  })
+
   it('is labeled "Placeholder Storage" without a displayName', () => {
     const { client } = createClient(['placeholderStorage'])
     expect(client.state.availableProviders[0].displayName).toBe('Placeholder Storage')
