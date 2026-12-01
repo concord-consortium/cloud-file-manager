@@ -267,18 +267,7 @@ class DocumentStoreProvider extends ProviderInterface {
 
 
   deprecationMessage() {
-    return `\
-<div style="text-align: left">
-  <p style="margin: 10px 0;">
-    <strong>
-      tr('~CONCORD_CLOUD_DEPRECATION.SHUT_DOWN_MESSAGE')}
-    </strong>
-  </p>
-  <p style="margin: 10px 0;">
-    tr('~CONCORD_CLOUD_DEPRECATION.PLEASE_SAVE_ELSEWHERE')}
-  </p>
-</div>\
-`
+    return `${tr('~CONCORD_CLOUD_DEPRECATION.SHUT_DOWN_MESSAGE')}\n\n${tr('~CONCORD_CLOUD_DEPRECATION.PLEASE_SAVE_ELSEWHERE')}`
   }
 
   onProviderTabSelected(capability: ECapabilities) {
