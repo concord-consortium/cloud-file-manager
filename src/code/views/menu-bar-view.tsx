@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react'
-import { CFMUIMenuOptions } from '../app-options'
+import { CFMSecondaryLogo, CFMUIMenuOptions } from '../app-options'
 import tr, { getCurrentLanguage, getSpecialLangFontClassName } from '../utils/translate'
 import DropdownView from './dropdown-view'
 import { ProviderInterface } from '../providers/provider-interface'
@@ -16,6 +16,7 @@ interface MenuBarProps {
       appIcon?: string
       appName?: string
       appFocusRingIcon?: string
+      secondaryLogo?: CFMSecondaryLogo
       ui: {
         menuBar?: {
           subMenuExpandIcon?: string
@@ -76,6 +77,7 @@ const MenuBar: React.FC<MenuBarProps> = ({
   const [editingInitialFilename, setEditingInitialFilename] = useState(false)
   const [filename, setFilename] = useState(() => getFilename(propFilename))
   const [editableFilename, setEditableFilename] = useState(() => getFilename(propFilename))
+  const [secondaryLogoFailed, setSecondaryLogoFailed] = useState(false)
   const [initialEditableFilename] = useState(() => getFilename(propFilename))
 
   const filenameRef = useRef<HTMLInputElement>(null)
@@ -366,6 +368,7 @@ const MenuBar: React.FC<MenuBarProps> = ({
 
   const currentLang = getCurrentLanguage()
   const langClass = getSpecialLangFontClassName(currentLang)
+  const { secondaryLogo } = client.appOptions
   // Note: authorized() is typed as void but actually returns a boolean when called without a callback
   const providerAny = provider as any
   const isAuthorized = provider && provider.isAuthorizationRequired() && providerAny.authorized()
@@ -431,6 +434,15 @@ const MenuBar: React.FC<MenuBarProps> = ({
             <img className="logo-focus-ring" src={client.appOptions.appFocusRingIcon} alt="" aria-hidden="true" />
           )}
         </button>
+        {secondaryLogo?.url && !secondaryLogoFailed && (
+          <img
+            className="secondary-logo"
+            data-testid="cfm-menu-bar-secondary-logo"
+            src={secondaryLogo.url}
+            alt={secondaryLogo.alt}
+            onError={() => setSecondaryLogoFailed(true)}
+          />
+        )}
         {options.info && (
           <span className="menu-bar-info" data-testid="cfm-menu-bar-info">{options.info}</span>
         )}

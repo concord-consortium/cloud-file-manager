@@ -120,6 +120,12 @@ export type CFMProviderOptions = CFMBaseProviderOptions | CFMReadOnlyProviderOpt
 export type ContentLoadFilterFn = (clientContent: CloudContent) => any
 export type ContentSaveFilterFn = (clientContent: CloudContent) => any
 
+export interface CFMSecondaryLogo {
+  url: string
+  // announced by screen readers; an empty string makes the image decorative
+  alt: string
+}
+
 export interface CFMHashParams {
   sharedContentId?: string
   fileParams?: string
@@ -136,6 +142,9 @@ export interface CFMAppOptions {
   // URL to an SVG image displayed as a focus ring around the app logo button.
   // When not provided, a standard CSS focus outline is used instead.
   appFocusRingIcon?: string
+  // a second logo shown in the menu bar after the app's About button, outside it, since the
+  // button's aria-label would hide its alt text; not focusable and hidden if it fails to load
+  secondaryLogo?: CFMSecondaryLogo
   appBuildNum?: string
   // If appOrMenuElemId is set and usingIframe is true, then the CFM presents
   // its UI and the wrapped client app within the specified element.
