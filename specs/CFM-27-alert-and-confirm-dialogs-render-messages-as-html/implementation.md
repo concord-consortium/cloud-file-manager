@@ -32,8 +32,7 @@ No new or changed test file prints console output.
 `src/code/utils/dialog-message-text.ts`:
 
 ```ts
-// Dialog messages are shown as text, so markup in a document name or link can't run.
-// Translated messages use <br> for line breaks, so it is the one tag honored.
+// Shown as text so markup in a document name or link can't run; <br> is honored because translated strings use it.
 export const dialogMessageText = (message: unknown) => String(message ?? '').replace(/<br\s*\/?>/gi, '\n')
 ```
 
@@ -114,7 +113,7 @@ Tests:
 diff --git a/src/code/views/alert-dialog-view.test.tsx b/src/code/views/alert-dialog-view.test.tsx
 --- a/src/code/views/alert-dialog-view.test.tsx
 +++ b/src/code/views/alert-dialog-view.test.tsx
-@@ -19,13 +19,27 @@ describe('AlertDialogView', () => {
+@@ -19,13 +19,32 @@ describe('AlertDialogView', () => {
      expect(screen.getByText('Custom Title')).toBeInTheDocument()
    })
  
@@ -139,11 +138,16 @@ diff --git a/src/code/views/alert-dialog-view.test.tsx b/src/code/views/alert-di
 +    expect(screen.getByTestId('cfm-dialog-alert-message').textContent).toBe('First.\n\nSecond.\nThird.')
 +  })
 +
-+  it('shows a non-string message as its string form', () => {
-+    render(
++  it('shows a non-string message as its string form, and nothing for null', () => {
++    const { unmount } = render(
 +      <AlertDialogView message={new Error('Save failed') as unknown as string} />
 +    )
 +    expect(screen.getByTestId('cfm-dialog-alert-message').textContent).toBe('Error: Save failed')
++    unmount()
++    render(
++      <AlertDialogView message={null as unknown as string} />
++    )
++    expect(screen.getByTestId('cfm-dialog-alert-message').textContent).toBe('')
    })
  
    it('should call close and callback when close button clicked', async () => {

@@ -35,11 +35,16 @@ describe('AlertDialogView', () => {
     expect(screen.getByTestId('cfm-dialog-alert-message').textContent).toBe('First.\n\nSecond.\nThird.')
   })
 
-  it('shows a non-string message as its string form', () => {
-    render(
+  it('shows a non-string message as its string form, and nothing for null', () => {
+    const { unmount } = render(
       <AlertDialogView message={new Error('Save failed') as unknown as string} />
     )
     expect(screen.getByTestId('cfm-dialog-alert-message').textContent).toBe('Error: Save failed')
+    unmount()
+    render(
+      <AlertDialogView message={null as unknown as string} />
+    )
+    expect(screen.getByTestId('cfm-dialog-alert-message').textContent).toBe('')
   })
 
   it('should call close and callback when close button clicked', async () => {
