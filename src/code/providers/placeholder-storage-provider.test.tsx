@@ -28,6 +28,7 @@ const renderDialog = (action: string, providers: any[], close = jest.fn()) => {
 describe('PlaceholderStorageProvider', () => {
   afterEach(() => {
     jest.restoreAllMocks()
+    jest.requireMock('@concord-consortium/lara-interactive-api').getInitInteractiveMessage.mockReset()
   })
 
   it('is turned on by name, with its label, and no "Unknown provider" alert', () => {
@@ -48,7 +49,6 @@ describe('PlaceholderStorageProvider', () => {
     expect(names).toContain('localFile')
     expect(names).not.toContain('placeholderStorage')
     expect(client.providers.placeholderStorage).toBeUndefined()
-    getInitInteractiveMessage.mockReset()
   })
 
   it('is labeled "Placeholder Storage" without a displayName', () => {
@@ -74,6 +74,24 @@ describe('PlaceholderStorageProvider', () => {
     expect(windowAlert).not.toHaveBeenCalled()
     expect(alert).toHaveBeenCalledWith(
       'Could not open the specified document because an appropriate provider is not available.', expect.any(Function))
+  })
+
+  it('calls back with its message, and no browser alert, when a host saves, exports, loads or lists', () => {
+    const windowAlert = jest.spyOn(window, 'alert').mockImplementation(() => undefined)
+    const provider = new PlaceholderStorageProvider({ displayName: kLabel })
+    const metadata = new CloudMetadata({ name: 'doc', type: CloudMetadata.File, provider })
+    const calls = [
+      (callback: jest.Mock) => provider.save('content', metadata, callback),
+      (callback: jest.Mock) => provider.saveAsExport('content', metadata, callback),
+      (callback: jest.Mock) => provider.load(metadata, callback),
+      (callback: jest.Mock) => provider.list(metadata, callback)
+    ]
+    for (const call of calls) {
+      const callback = jest.fn()
+      call(callback)
+      expect(callback).toHaveBeenCalledWith(message(kLabel))
+    }
+    expect(windowAlert).not.toHaveBeenCalled()
   })
 
   describe('its tab', () => {

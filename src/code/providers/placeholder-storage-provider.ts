@@ -1,7 +1,10 @@
 import { createReactFactory } from '../create-react-factory'
 import tr from '../utils/translate'
 import { CFMBaseProviderOptions } from '../app-options'
-import { ECapabilities, ProviderInterface, ProviderOpenCallback } from './provider-interface'
+import {
+  CloudMetadata, ECapabilities, ProviderInterface, ProviderListCallback, ProviderLoadCallback, ProviderOpenCallback,
+  ProviderSaveCallback
+} from './provider-interface'
 import placeholderStorageTabView from '../views/placeholder-storage-tab-view'
 
 const PlaceholderStorageTab = createReactFactory(placeholderStorageTabView)
@@ -33,7 +36,23 @@ class PlaceholderStorageProvider extends ProviderInterface {
     return showsTab ? PlaceholderStorageTab : null
   }
 
-  // the base class's openSaved raises a browser alert for a #file= link
+  message() {
+    return tr('~PLACEHOLDER_STORAGE.MESSAGE', { label: tr(this.displayName ?? '') })
+  }
+
+  // the base class's methods raise a browser alert and never call back
+  save(content: any, metadata: CloudMetadata, callback?: ProviderSaveCallback) {
+    callback?.(this.message())
+  }
+
+  load(metadata: CloudMetadata, callback?: ProviderLoadCallback) {
+    callback?.(this.message())
+  }
+
+  list(metadata: CloudMetadata, callback?: ProviderListCallback) {
+    callback?.(this.message())
+  }
+
   openSaved(openSavedParams: any, callback: ProviderOpenCallback) {
     callback(tr('~ALERT.NO_PROVIDER'))
   }

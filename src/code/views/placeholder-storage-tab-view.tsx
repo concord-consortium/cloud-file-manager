@@ -1,9 +1,9 @@
 import React from 'react'
 import tr from '../utils/translate'
-import { ProviderInterface } from '../providers/provider-interface'
+import type PlaceholderStorageProvider from '../providers/placeholder-storage-provider'
 
 interface PlaceholderStorageTabProps {
-  provider: ProviderInterface
+  provider: PlaceholderStorageProvider
   close: () => void
 }
 
@@ -11,7 +11,7 @@ const PlaceholderStorageTab: React.FC<PlaceholderStorageTabProps> = ({ provider,
   return (
     <div className="dialogTab placeholderStorage" data-testid="cfm-placeholder-storage-panel">
       <p className="placeholder-storage-message" data-testid="cfm-placeholder-storage-message">
-        {tr('~PLACEHOLDER_STORAGE.MESSAGE', { label: tr(provider.displayName ?? '') })}
+        {provider.message()}
       </p>
       <div className="buttons">
         <button
