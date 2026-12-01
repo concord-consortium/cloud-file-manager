@@ -1,4 +1,3 @@
-import queryString from 'query-string'
 import { cloneDeep } from 'lodash'
 import React from 'react'
 import { CFMLaraProviderOptions, CFMLaraProviderLogData } from '../app-options'
@@ -15,7 +14,7 @@ import { SelectInteractiveStateDialogProps } from '../views/select-interactive-s
 import { isEmptyObject } from '../utils/is-empty-object'
 
 export const shouldSaveAsAttachment = (content: any) => {
-  const interactiveApi = queryString.parse(location.search).interactiveApi
+  const interactiveApi = new URLSearchParams(location.search).get("interactiveApi")
   if (interactiveApi === kAttachmentUrlParameter) {
     return true
   }
@@ -314,7 +313,7 @@ class InteractiveApiProvider extends ProviderInterface {
     }
     const providerParams: InteractiveApiProviderParams = {
       // documentId is used to load initial state from shared document
-      documentId: queryString.parse(location.search).documentId as string,
+      documentId: new URLSearchParams(location.search).get("documentId") || undefined,
       // interactive state is used all other times; undefined => empty document
       interactiveState
     }
@@ -344,9 +343,7 @@ class InteractiveApiProvider extends ProviderInterface {
   }
 
   handleUrlParams() {
-    const params = queryString.parse(location.search)
-    // can have a value or be null (present without a value)
-    if (params.interactiveApi !== undefined) {
+    if (new URLSearchParams(location.search).has("interactiveApi")) {
       return true
     }
   }
