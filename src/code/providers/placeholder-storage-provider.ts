@@ -33,6 +33,7 @@ class PlaceholderStorageProvider extends ProviderInterface {
     return showsTab ? PlaceholderStorageTab : null
   }
 
+  // the base class's openSaved raises a browser alert for a #file= link
   openSaved(openSavedParams: any, callback: ProviderOpenCallback) {
     callback(tr('~ALERT.NO_PROVIDER'))
   }

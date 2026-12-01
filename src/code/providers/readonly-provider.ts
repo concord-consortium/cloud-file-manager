@@ -57,6 +57,7 @@ class ReadOnlyProvider extends ProviderInterface {
         callback(null, metadata.content)
 
       } else if (metadata.url != null) {
+        // jsonp: false on every load here: otherwise jQuery loads a link containing `=?` or `??` as a script
         $.ajax({
           dataType: 'json',
           jsonp: false,
