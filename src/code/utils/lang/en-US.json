@@ -49,6 +49,7 @@
   "~PROVIDER.GOOGLE_DRIVE": "Google Drive",
   "~PROVIDER.DOCUMENT_STORE": "Concord Cloud",
   "~PROVIDER.LOCAL_FILE": "Local File",
+  "~PROVIDER.PLACEHOLDER_STORAGE": "Placeholder Storage",
 
   "~FILE_STATUS.SAVING": "Saving...",
   "~FILE_STATUS.SAVED": "All changes saved",
@@ -126,6 +127,8 @@
   "~LOCAL_FILE_DIALOG.DROP_FILE_HERE": "Drop file here or click here to select a file.",
   "~LOCAL_FILE_DIALOG.MULTIPLE_FILES_SELECTED": "Sorry, you can choose only one file to open.",
   "~LOCAL_FILE_DIALOG.MULTIPLE_FILES_DROPPED": "Sorry, you can't drop more than one file.",
+
+  "~PLACEHOLDER_STORAGE.MESSAGE": "Files saved to %{label} would appear here. Saving isn't available in this demo.",
 
   "~IMPORT.LOCAL_FILE": "Local File",
   "~IMPORT.URL": "URL",

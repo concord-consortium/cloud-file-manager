@@ -27,6 +27,7 @@ import DocumentStoreProvider  from './providers/document-store-provider'
 import S3ShareProvider  from './providers/s3-share-provider'
 import S3Provider  from './providers/s3-provider'
 import LocalFileProvider  from './providers/local-file-provider'
+import PlaceholderStorageProvider from './providers/placeholder-storage-provider'
 import PostMessageProvider  from './providers/post-message-provider'
 import URLProvider  from './providers/url-provider'
 import TestProvider  from './providers/test-provider'
@@ -170,6 +171,7 @@ class CloudFileManagerClient {
       InteractiveApiProvider,
       DocumentStoreProvider,
       LocalFileProvider,
+      PlaceholderStorageProvider,
       PostMessageProvider,
       S3Provider,
       TestProvider

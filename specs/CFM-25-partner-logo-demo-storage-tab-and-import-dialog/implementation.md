@@ -444,6 +444,8 @@ import LocalFileProvider from './local-file-provider'
 import { CloudMetadata, ECapabilities } from './provider-interface'
 import PlaceholderStorageProvider from './placeholder-storage-provider'
 
+jest.mock('@concord-consortium/lara-interactive-api')
+
 const kLabel = 'Example Science Online'
 const kMarkup = '<img src=x onerror=alert(1)>'
 const message = (label: string) => `Files saved to ${label} would appear here. Saving isn't available in this demo.`
@@ -462,6 +464,10 @@ const renderDialog = (action: string, providers: any[], close = jest.fn()) => {
 }
 
 describe('PlaceholderStorageProvider', () => {
+  afterEach(() => {
+    jest.restoreAllMocks()
+  })
+
   it('is turned on by name, with its label, and no "Unknown provider" alert', () => {
     const { client, alert } = createClient([{ name: 'placeholderStorage', displayName: kLabel }])
     expect(alert).not.toHaveBeenCalled()
@@ -493,7 +499,6 @@ describe('PlaceholderStorageProvider', () => {
     expect(windowAlert).not.toHaveBeenCalled()
     expect(alert).toHaveBeenCalledWith(
       'Could not open the specified document because an appropriate provider is not available.', expect.any(Function))
-    windowAlert.mockRestore()
   })
 
   describe('its tab', () => {
