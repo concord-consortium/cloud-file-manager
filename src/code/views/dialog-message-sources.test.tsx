@@ -43,7 +43,7 @@ describe('dialog messages that quote a document name or link', () => {
     expect(document.querySelectorAll('img')).toHaveLength(0)
   })
 
-  it('shows a document name as text in the overwrite question', () => {
+  it('shows a name substituted into the translated overwrite question as text', () => {
     render(<ConfirmDialogView message={tr('~FILE_DIALOG.OVERWRITE_CONFIRM', { filename: kMarkup })} />)
     expect(screen.getByTestId('cfm-dialog-confirm-message').textContent)
       .toBe(`Are you sure you want to overwrite ${kMarkup}?`)
