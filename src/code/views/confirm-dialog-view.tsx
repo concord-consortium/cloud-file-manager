@@ -2,6 +2,7 @@ import React, { useRef, useEffect } from 'react'
 import classNames from 'classnames'
 import ModalDialogView from './modal-dialog-view'
 import tr from '../utils/translate'
+import { dialogMessageText } from '../utils/dialog-message-text'
 import { sanitizeMenuItemKey } from '../utils/testids'
 
 interface ConfirmDialogViewProps {
@@ -61,8 +62,9 @@ const ConfirmDialogView: React.FC<ConfirmDialogViewProps> = ({
         <div
           className="confirm-dialog-message"
           data-testid="cfm-dialog-confirm-message"
-          dangerouslySetInnerHTML={{ __html: message }}
-        />
+        >
+          {dialogMessageText(message)}
+        </div>
         <div className="buttons">
           <button
             ref={yesButtonRef}

@@ -1,6 +1,7 @@
 import React, { useRef, useEffect } from 'react'
 import ModalDialogView from './modal-dialog-view'
 import tr from '../utils/translate'
+import { dialogMessageText } from '../utils/dialog-message-text'
 
 interface AlertDialogViewProps {
   title?: string
@@ -27,8 +28,9 @@ const AlertDialogView: React.FC<AlertDialogViewProps> = ({ title, message, callb
         <div
           className="alert-dialog-message"
           data-testid="cfm-dialog-alert-message"
-          dangerouslySetInnerHTML={{ __html: message }}
-        />
+        >
+          {dialogMessageText(message)}
+        </div>
         <div className="buttons">
           <button
             ref={closeButtonRef}

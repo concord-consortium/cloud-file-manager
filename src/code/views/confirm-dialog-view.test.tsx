@@ -34,13 +34,32 @@ describe('ConfirmDialogView', () => {
     expect(screen.getByText('Cancel')).toBeInTheDocument()
   })
 
-  it('should render HTML message content', () => {
+  it('shows markup in the message as text', () => {
     render(
-      <ConfirmDialogView message="<em>Important</em> question" />
+      <ConfirmDialogView message={'<img src=x onerror=alert(1)> and <em>important</em> &amp;'} />
     )
-    const messageDiv = document.querySelector('.confirm-dialog-message')
-    expect(messageDiv).toBeInTheDocument()
-    expect(messageDiv?.innerHTML).toBe('<em>Important</em> question')
+    const messageDiv = screen.getByTestId('cfm-dialog-confirm-message')
+    expect(messageDiv.textContent).toBe('<img src=x onerror=alert(1)> and <em>important</em> &amp;')
+    expect(messageDiv.children).toHaveLength(0)
+  })
+
+  it('turns <br> into line breaks', () => {
+    render(
+      <ConfirmDialogView message="First.<br><BR/>Second.<br />Third." />
+    )
+    expect(screen.getByTestId('cfm-dialog-confirm-message').textContent).toBe('First.\n\nSecond.\nThird.')
+  })
+
+  it('shows a non-string message as its string form, and nothing for null', () => {
+    const { unmount } = render(
+      <ConfirmDialogView message={new Error('Save failed') as unknown as string} />
+    )
+    expect(screen.getByTestId('cfm-dialog-confirm-message').textContent).toBe('Error: Save failed')
+    unmount()
+    render(
+      <ConfirmDialogView message={null as unknown as string} />
+    )
+    expect(screen.getByTestId('cfm-dialog-confirm-message').textContent).toBe('')
   })
 
   it('should call callback and close when Yes clicked', async () => {

@@ -19,13 +19,27 @@ describe('AlertDialogView', () => {
     expect(screen.getByText('Custom Title')).toBeInTheDocument()
   })
 
-  it('should render HTML message content', () => {
+  it('shows markup in the message as text', () => {
     render(
-      <AlertDialogView message="<strong>Bold</strong> message" />
+      <AlertDialogView message={'<img src=x onerror=alert(1)> and <strong>bold</strong> &amp;'} />
     )
-    const messageDiv = document.querySelector('.alert-dialog-message')
-    expect(messageDiv).toBeInTheDocument()
-    expect(messageDiv?.innerHTML).toBe('<strong>Bold</strong> message')
+    const messageDiv = screen.getByTestId('cfm-dialog-alert-message')
+    expect(messageDiv.textContent).toBe('<img src=x onerror=alert(1)> and <strong>bold</strong> &amp;')
+    expect(messageDiv.children).toHaveLength(0)
+  })
+
+  it('turns <br> into line breaks', () => {
+    render(
+      <AlertDialogView message="First.<br><BR/>Second.<br />Third." />
+    )
+    expect(screen.getByTestId('cfm-dialog-alert-message').textContent).toBe('First.\n\nSecond.\nThird.')
+  })
+
+  it('shows a non-string message as its string form', () => {
+    render(
+      <AlertDialogView message={new Error('Save failed') as unknown as string} />
+    )
+    expect(screen.getByTestId('cfm-dialog-alert-message').textContent).toBe('Error: Save failed')
   })
 
   it('should call close and callback when close button clicked', async () => {
