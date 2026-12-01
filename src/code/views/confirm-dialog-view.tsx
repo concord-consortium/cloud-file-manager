@@ -2,11 +2,12 @@ import React, { useRef, useEffect } from 'react'
 import classNames from 'classnames'
 import ModalDialogView from './modal-dialog-view'
 import tr from '../utils/translate'
+import DialogMessageView from './dialog-message-view'
 import { sanitizeMenuItemKey } from '../utils/testids'
 
 interface ConfirmDialogViewProps {
   title?: string
-  message: string
+  message: unknown
   /** For CSS styling only. Use `confirmKind` for test selection — see specs/CFM-15-add-missing-data-test-id-values.md. */
   className?: string
   yesTitle?: string
@@ -58,10 +59,10 @@ const ConfirmDialogView: React.FC<ConfirmDialogViewProps> = ({
   return (
     <ModalDialogView title={title || tr('~CONFIRM_DIALOG.TITLE')} close={reject} zIndex={500}>
       <div className={dialogClassName} data-testid={confirmWrapperTestId}>
-        <div
+        <DialogMessageView
           className="confirm-dialog-message"
-          data-testid="cfm-dialog-confirm-message"
-          dangerouslySetInnerHTML={{ __html: message }}
+          testId="cfm-dialog-confirm-message"
+          message={message}
         />
         <div className="buttons">
           <button

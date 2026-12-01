@@ -1,10 +1,11 @@
 import React, { useRef, useEffect } from 'react'
 import ModalDialogView from './modal-dialog-view'
 import tr from '../utils/translate'
+import DialogMessageView from './dialog-message-view'
 
 interface AlertDialogViewProps {
   title?: string
-  message: string
+  message: unknown
   callback?: () => void
   close?: () => void
 }
@@ -24,10 +25,10 @@ const AlertDialogView: React.FC<AlertDialogViewProps> = ({ title, message, callb
   return (
     <ModalDialogView title={title || tr('~ALERT_DIALOG.TITLE')} close={handleClose} zIndex={500}>
       <div className="alert-dialog" data-testid="cfm-dialog-alert">
-        <div
+        <DialogMessageView
           className="alert-dialog-message"
-          data-testid="cfm-dialog-alert-message"
-          dangerouslySetInnerHTML={{ __html: message }}
+          testId="cfm-dialog-alert-message"
+          message={message}
         />
         <div className="buttons">
           <button

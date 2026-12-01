@@ -736,7 +736,7 @@ class CloudFileManagerClient {
             this._setState({ failures, showingSaveAlert: true })
             let error = err.toString()
             if (this.isAutoSaving()) {
-              error = `${error}<br><br>${tr("~FILE_STATUS.CONTINUE_SAVE")}`
+              error = `${error}\n\n${tr("~FILE_STATUS.CONTINUE_SAVE")}`
             }
             return this.alert(error, () => {
               this._setState({ showingSaveAlert: false })
@@ -808,24 +808,11 @@ class CloudFileManagerClient {
       window.localStorage.setItem(`${prefix}${maxCopyNumber}`, value)
       return (typeof callback === 'function' ? callback(null, maxCopyNumber) : undefined)
     } catch (e) {
-      // CODAP style overrides
-      const divStyle = "text-align: left"
-      const paragraphStyle = "margin: 10px 0;"
-      const listStyle = "margin: 10px 10px 10px 30px; padding: 0;"
-
-      const message = `
-      <div style="${divStyle}">
-        <p style="${paragraphStyle}">The document is either too large to copy within the app, or your browser does not allow local storage.</p>
-
-        <p style="${paragraphStyle}">To copy this file you must duplicate it outside the app using these steps:</p>
-
-        <ol style="${listStyle}">
-          <li>Save the document.</li>
-          <li>Duplicate it using Google Drive or your local file system.</li>
-          <li>Open or import the newly duplicated document.</li>
-        </ol>
-      </div>
-      `
+      const message = [
+        "The document is either too large to copy within the app, or your browser does not allow local storage.",
+        "To copy this file you must duplicate it outside the app using these steps:",
+        "1. Save the document.\n2. Duplicate it using Google Drive or your local file system.\n3. Open or import the newly duplicated document."
+      ].join("\n\n")
       return this.alert(message, "Copy Error")
     }
   }

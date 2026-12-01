@@ -239,6 +239,22 @@ describe("CloudFileManagerClient", () => {
     })
   })
 
+  describe("saveCopiedFile", () => {
+    test("explains a failed copy in plain text with numbered steps", () => {
+      const client = new CloudFileManagerClient()
+      const alert = jest.spyOn(client, "alert").mockImplementation(() => undefined)
+      const setItem = jest.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("full") })
+      client.saveCopiedFile("{}", "Doc", jest.fn())
+      setItem.mockRestore()
+      expect(alert).toHaveBeenCalledTimes(1)
+      const [message, title] = alert.mock.calls[0]
+      expect(title).toBe("Copy Error")
+      expect(message).toContain("local storage.\n\nTo copy this file")
+      expect(message).toContain("steps:\n\n1. Save the document.\n2. Duplicate it")
+      expect(message).not.toMatch(/[<>]/)
+    })
+  })
+
   describe("getCurrentUrl", () => {
     let location: Location
     let client: CloudFileManagerClient
