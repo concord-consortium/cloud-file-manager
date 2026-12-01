@@ -6,6 +6,7 @@ Available provider names:
 - lara
 - localFile
 - localStorage
+- placeholderStorage
 - postMessage
 - readOnly
 - s3-provider
@@ -36,5 +37,13 @@ Notes:
 This provider will be added to the list of providers configured by the client if the URL param `saveSecondaryFileViaPostMessage` is set.
 
 This provider only supports the export capability. This export capability is only enabled if the url param `saveSecondaryFileViaPostMessage` is set. So adding this provider to the CFM config will have no effect if the the URL parameter is not also set. 
+
+## placeholderStorage
+A stand-in for storage the app doesn't connect to, such as a partner's platform in a demo. Turn it on with an entry in the client's providers, where `displayName` names the storage (without it the tab is labeled "Placeholder Storage"):
+```js
+{ name: "placeholderStorage", displayName: "Example Science Online" }
+```
+
+Its tab appears in the Open, Save, Save As, Make a Copy and export dialogs, at its place in the providers list. The tab says "Files saved to `<displayName>` would appear here. Saving isn't available in this demo." and has only a Cancel button. It never stores, opens or exports anything and is never an autosave target; a host that calls its save, load or list directly gets that message back as the callback's error. Only one placeholder tab is supported: list it once. It is left out of the default providers an app gets when it lists none, so only an app that names it shows it. A `#file=placeholderStorage:<name>` link shows the usual "no provider" message.
 
 ## TODO: add info on each of the other providers

@@ -171,6 +171,11 @@ export interface CFMShareDialogSettings {
   serverUrlLabel?: string
 }
 
+export interface CFMImportDialogSettings {
+  // leaves out the local-file tab, so the dialog has only the URL tab
+  hideLocalFile?: boolean
+}
+
 export interface CFMUIOptions {
   menuBar?: CFMMenuBarOptions
   // null => no menu; undefined => default menu
@@ -187,6 +192,7 @@ export interface CFMUIOptions {
   newFileAddsNewToQuery?: boolean
   confirmCloseIfDirty?: boolean
   shareDialog?: CFMShareDialogSettings
+  importDialog?: CFMImportDialogSettings
 }
 
 export type ContentLoadFilterFn = (clientContent: CloudContent) => any
@@ -199,11 +205,19 @@ export interface CFMHashParams {
   newInFolderParams?: string
 }
 
+export interface CFMSecondaryLogo {
+  url: string
+  // announced by screen readers; an empty string makes the image decorative
+  alt: string
+}
+
 export interface CFMAppOptions {
   // seconds (or milliseconds if > 1000), auto-save disabled by default
   autoSaveInterval?: number
   appName?: string
   appVersion?: string
+  // a second logo shown in the menu bar after the app's About button; hidden if it fails to load
+  secondaryLogo?: CFMSecondaryLogo
   appBuildNum?: string
   // If appOrMenuElemId is set and usingIframe is true, then the CFM presents
   // its UI and the wrapped client app within the specified element.

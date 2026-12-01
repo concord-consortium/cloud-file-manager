@@ -9,6 +9,7 @@ const MenuBarView = MenuBarViewComponent as unknown as React.ComponentType<{
       appIcon?: string
       appName?: string
       appFocusRingIcon?: string
+      secondaryLogo?: { url: string, alt?: string }
       ui: {
         menuBar?: {
           subMenuExpandIcon?: string
@@ -741,6 +742,84 @@ describe('MenuBarView', () => {
     const logoWrapper = document.querySelector('.app-logo-wrapper')
     expect(logoWrapper).not.toHaveClass('has-focus-ring-icon')
     expect(document.querySelector('.logo-focus-ring')).not.toBeInTheDocument()
+  })
+
+  describe('secondary logo', () => {
+    const kMarkup = '<img src=x onerror=alert(1)>'
+    const menuBarWithSecondaryLogo = (secondaryLogo?: { url: string, alt?: string }) => (
+      <MenuBarView
+        client={createMockClient({
+          appOptions: { appIcon: '/test-icon.png', appName: 'CODAP', secondaryLogo, ui: { menuBar: {} } }
+        })}
+        options={createMockOptions()}
+        items={createMockItems()}
+        filename="test-doc"
+      />
+    )
+    const renderWithSecondaryLogo = (secondaryLogo?: { url: string, alt?: string }) =>
+      render(menuBarWithSecondaryLogo(secondaryLogo))
+
+    it('renders after the About button, outside it, with its own alt text', () => {
+      renderWithSecondaryLogo({ url: '/partner.png', alt: 'Example Partner' })
+      const aboutButton = screen.getByTestId('cfm-menu-bar-app-button')
+      const logo = screen.getByRole('img', { name: 'Example Partner' })
+      expect(logo).toHaveAttribute('src', '/partner.png')
+      expect(aboutButton.nextElementSibling).toBe(logo)
+      expect(aboutButton).not.toContainElement(logo)
+      expect(aboutButton).toHaveAccessibleName('About CODAP')
+    })
+
+    it('is not focusable and is not a toolbar item', () => {
+      renderWithSecondaryLogo({ url: '/partner.png', alt: 'Example Partner' })
+      const logo = screen.getByTestId('cfm-menu-bar-secondary-logo')
+      expect(logo).not.toHaveAttribute('tabindex')
+      expect(logo).not.toHaveAttribute('data-toolbar-item')
+      const items = screen.getByRole('toolbar').querySelectorAll('[data-toolbar-item]')
+      expect(items[items.length - 1]).toBe(screen.getByTestId('cfm-menu-bar-app-button'))
+    })
+
+    it('shows markup in its alt text as text', () => {
+      renderWithSecondaryLogo({ url: '/partner.png', alt: kMarkup })
+      expect(screen.getByTestId('cfm-menu-bar-secondary-logo')).toHaveAttribute('alt', kMarkup)
+      expect(document.querySelectorAll('img[src="x"]')).toHaveLength(0)
+    })
+
+    it('is hidden when it fails to load', () => {
+      renderWithSecondaryLogo({ url: '/missing.png', alt: 'Example Partner' })
+      fireEvent.error(screen.getByTestId('cfm-menu-bar-secondary-logo'))
+      expect(screen.queryByTestId('cfm-menu-bar-secondary-logo')).not.toBeInTheDocument()
+    })
+
+    it('stays hidden when it re-renders with the url that failed', () => {
+      const { rerender } = renderWithSecondaryLogo({ url: '/missing.png', alt: 'Example Partner' })
+      fireEvent.error(screen.getByTestId('cfm-menu-bar-secondary-logo'))
+      rerender(menuBarWithSecondaryLogo({ url: '/missing.png', alt: 'Example Partner' }))
+      expect(screen.queryByTestId('cfm-menu-bar-secondary-logo')).not.toBeInTheDocument()
+    })
+
+    it.each([
+      ['an empty alt', ''],
+      ['no alt', undefined]
+    ])('is decorative with %s', (_label, alt) => {
+      renderWithSecondaryLogo({ url: '/partner.png', alt })
+      expect(screen.getByTestId('cfm-menu-bar-secondary-logo')).toHaveAttribute('alt', '')
+    })
+
+    it('shows a new url after an earlier one failed to load', () => {
+      const { rerender } = renderWithSecondaryLogo({ url: '/missing.png', alt: 'Example Partner' })
+      fireEvent.error(screen.getByTestId('cfm-menu-bar-secondary-logo'))
+      rerender(menuBarWithSecondaryLogo({ url: '/partner.png', alt: 'Example Partner' }))
+      expect(screen.getByTestId('cfm-menu-bar-secondary-logo')).toHaveAttribute('src', '/partner.png')
+    })
+
+    it.each([
+      ['without the option', undefined],
+      ['with an empty url', { url: '', alt: 'Example Partner' }]
+    ])('adds nothing to the menu bar %s', (_label, secondaryLogo) => {
+      renderWithSecondaryLogo(secondaryLogo)
+      const center = document.querySelector('.menu-bar-center') as HTMLElement
+      expect(Array.from(center.children)).toEqual([screen.getByTestId('cfm-menu-bar-app-button')])
+    })
   })
 
   it('should register UI listener on mount', () => {

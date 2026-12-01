@@ -57,8 +57,10 @@ class ReadOnlyProvider extends ProviderInterface {
         callback(null, metadata.content)
 
       } else if (metadata.url != null) {
+        // jsonp: false on every load here: otherwise jQuery loads a link ending in `=?` (or with `=?&`) or containing `??` as a script
         $.ajax({
           dataType: 'json',
+          jsonp: false,
           url: metadata.url,
           success(data) {
             return callback(null, cloudContentFactory.createEnvelopedCloudContent(data))
@@ -143,6 +145,7 @@ class ReadOnlyProvider extends ProviderInterface {
       const baseUrl = this.options.src.replace(/\/[^/]*$/, '/')
       return $.ajax({
         dataType: 'json',
+        jsonp: false,
         url: this.options.src,
         success: iResponse => {
           this.tree = this._convertJSONToMetadataTree(iResponse, baseUrl)
@@ -202,6 +205,7 @@ class ReadOnlyProvider extends ProviderInterface {
               } else if (iItem.url != null) {
                 return $.ajax({
                   dataType: 'json',
+                  jsonp: false,
                   url: iItem.url,
                   success: iResponse => {
                     iMetadata.providerData.children = this._convertJSONToMetadataTree(iResponse, baseUrl, iMetadata)
