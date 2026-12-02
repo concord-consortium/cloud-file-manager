@@ -14,7 +14,7 @@ builds to `version/<tag>/...` — by the `s3-deploy` job in
 part of the npm library: `tsconfig-lib.json` excludes it. LARA links already in authored
 activities point at the production copy, `https://cloud-file-manager.concord.org/autolaunch/autolaunch.html`,
 so a change to it reaches users only when `release_production.yml` promotes a tag, not when an
-app such as CODAP takes the new npm version. The Share dialog no longer makes these links.
+app such as CODAP takes the new npm version. The Share dialog doesn't make these links.
 
 To check a tag before it is promoted, open the same link against that tag's own copy,
 `https://cloud-file-manager.concord.org/version/<tag>/autolaunch/autolaunch.html` (the tag
