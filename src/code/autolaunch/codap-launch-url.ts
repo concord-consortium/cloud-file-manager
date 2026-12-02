@@ -17,14 +17,14 @@ const safeDecode = (text: string) => {
 }
 
 // Encodes the fragment, `=` included, so CFM's hash reader in CODAP (`utils/get-hash-param.ts`), which splits on
-// `&` and `=` before decoding, finds no `file` or `shared` in it: either would open ahead of the LARA launch state
-// and skip the student's saved run.
+// `&` and `=` before decoding, finds no `file=` or `shared=` pair in it: either would open ahead of the LARA launch
+// state and skip the student's saved run.
 function withInertFragment(url: string) {
   const hashStart = url.indexOf("#")
   return hashStart < 0 ? url : `${url.slice(0, hashStart)}#${strictEncode(safeDecode(url.slice(hashStart + 1)))}`
 }
 
-// Adds `name=value` to the URL's query and leaves the rest of the URL exactly as written.
+// Adds `name=value` to the URL's query, keeping the path, the fragment and the other non-empty pairs as written.
 // When the query already has `name`, `replace` decides whether the new value replaces it or the URL is returned as is.
 function addQueryParam(url: string, name: string, value: string, replace: boolean) {
   const hashStart = url.indexOf("#")
