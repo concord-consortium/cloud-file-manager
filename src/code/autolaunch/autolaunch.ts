@@ -1,10 +1,8 @@
 import iframePhone from "iframe-phone"
 import $ from "jquery"
 import { fullscreenSupport } from "./fullscreen"
-import { Base64 } from "js-base64"
-import queryString from "query-string"
+import { codapLaunchUrl, withLaunchParams } from "./codap-launch-url"
 
-// TODO: Maybe we can remove this now that we are using queryString
 function getURLParam(name: string) {
   const url = window.location.href
   try {
@@ -21,25 +19,6 @@ function getURLParam(name: string) {
   }
 }
 
-// Adds query params to CODAP urls
-// this was taken from the document server `documents_v2_helper.rb`
-// We could also add documentServer parameter, or check query params
-function codap_v2_link(codapServer?: string) {
-  const defaultCodapUrl = "https://codap.concord.org/releases/latest/"
-  const documentServer = "https://document-store.concord.org/"
-  const extraData = {
-    documentServer
-  }
-  const baseUrl = codapServer || defaultCodapUrl
-  const {url, query, fragmentIdentifier} = queryString.parseUrl(baseUrl, {parseFragmentIdentifier: true})
-  const newCodapUrl = queryString.stringifyUrl({
-    url: url,
-    query: Object.assign({}, extraData, query),
-    fragmentIdentifier: fragmentIdentifier
-  })
-  return newCodapUrl
-}
-
 export default function autolaunchInteractive() {
 
   // DOCUMENT-STORE ID, or NEW URL
@@ -48,7 +27,7 @@ export default function autolaunchInteractive() {
   // CODAP SERVER:
   const serverParam = getURLParam("server")
   const server = typeof serverParam === "string" ? serverParam : undefined
-  const launchUrl = codap_v2_link(server)
+  const launchUrl = codapLaunchUrl(server)
 
   var fullscreenScaling = getURLParam('scaling')
 
@@ -220,13 +199,7 @@ export default function autolaunchInteractive() {
     })
 
 
-    // var src = $.param.querystring(launchUrl, {launchFromLara: Base64.encode(JSON.stringify(launchParams))});
-    var src = queryString.stringifyUrl({
-      url: launchUrl,
-      query: {
-        launchFromLara: Base64.encode(JSON.stringify(launchParams))
-      }
-    })
+    var src = withLaunchParams(launchUrl, launchParams)
     var iframe = ($("#autolaunch_iframe").on('load', iframeLoaded).attr("src", src).show()[0] as any).contentWindow
   }
 

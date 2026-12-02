@@ -762,4 +762,76 @@ describe('InteractiveApiProvider', () => {
     expect(generatedFilename.replace(`${timestamp}`, "{ts}")).toBe(timeBasedAttachmentPattern)
   })
 
+  describe('URL parameters', () => {
+    beforeEach(() => {
+      mockApi.getInitInteractiveMessage.mockImplementation(() => Promise.resolve({
+        version: 1, mode: "runtime", classInfoUrl: "https://concord.org/classInfo",
+        interactive: { id: "mw_interactive_100", name: "" }
+      }))
+    })
+
+    it('handles its URLs when interactiveApi is present, with or without a value', () => {
+      const provider = new InteractiveApiProvider({}, new CloudFileManagerClient())
+      for (const params of ["interactiveApi", "interactiveApi=", "interactiveApi=true", "a=1&interactiveApi"]) {
+        setQueryParams(params)
+        expect(provider.handleUrlParams()).toBe(true)
+      }
+      for (const params of ["", "a=1", "interactiveApiX=1"]) {
+        setQueryParams(params)
+        expect(provider.handleUrlParams()).toBeFalsy()
+      }
+    })
+
+    it('forces attachments only for interactiveApi=attachment, taking the first of repeated values', () => {
+      const small = "x"
+      const cases: Array<[string, boolean]> = [
+        [`interactiveApi=${kAttachmentUrlParameter}`, true],
+        [`interactiveApi=${kAttachmentUrlParameter}&interactiveApi=true`, true],
+        [`interactiveApi=true&interactiveApi=${kAttachmentUrlParameter}`, false],
+        ["interactiveApi=true", false],
+        ["interactiveApi", false],
+        ["", false]
+      ]
+      for (const [params, expected] of cases) {
+        setQueryParams(params)
+        expect(shouldSaveAsAttachment(small)).toBe(expected)
+      }
+    })
+
+    const openFromQuery = async (params: string) => {
+      mockApi.setInteractiveState.mockImplementation(() => Promise.resolve())
+      mockFetch.mockImplementation(() => ({ ok: true, json: () => Promise.resolve("foo") }))
+      setQueryParams(params)
+      const client = new CloudFileManagerClient()
+      client.setAppOptions({ providers: ['interactiveApi'] })
+      client.connect()
+      const provider = client.providers[InteractiveApiProvider.Name] as InteractiveApiProvider
+      await provider.isReady()
+    }
+
+    it('fetches the decoded documentId', async () => {
+      const shared = "https://models-resources.concord.org/shared/a b.json?x=1&y=2"
+      await openFromQuery(`interactiveApi&documentId=${encodeURIComponent(shared)}`)
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(mockFetch.mock.calls[0][0]).toBe(shared)
+    })
+
+    it('decodes + in documentId as a space', async () => {
+      await openFromQuery("interactiveApi&documentId=https://initial/a+b")
+      expect(mockFetch.mock.calls[0][0]).toBe("https://initial/a b")
+    })
+
+    it('fetches the first documentId when it is repeated', async () => {
+      await openFromQuery("interactiveApi&documentId=https://initial/one&documentId=https://initial/two")
+      expect(mockFetch).toHaveBeenCalledTimes(1)
+      expect(mockFetch.mock.calls[0][0]).toBe("https://initial/one")
+    })
+
+    it.each(["interactiveApi", "interactiveApi&documentId", "interactiveApi&documentId="])(
+      'starts an empty document when %s has no documentId value', async (params) => {
+        await openFromQuery(params)
+        expect(mockFetch).not.toHaveBeenCalled()
+        expect(mockApi.setInteractiveState).toHaveBeenCalledWith("")
+      })
+  })
 })
