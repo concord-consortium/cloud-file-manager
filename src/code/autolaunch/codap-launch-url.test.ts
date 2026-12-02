@@ -5,6 +5,10 @@ import { codapLaunchUrl, kDefaultCodapUrl, withLaunchParams } from "./codap-laun
 const documentServer = "documentServer=https%3A%2F%2Fdocument-store.concord.org%2F"
 
 describe("codapLaunchUrl", () => {
+  afterEach(() => {
+    window.location.hash = ""
+  })
+
   it("adds the document server to the default CODAP URL", () => {
     expect(codapLaunchUrl()).toBe(`${kDefaultCodapUrl}?${documentServer}`)
     expect(codapLaunchUrl("")).toBe(`${kDefaultCodapUrl}?${documentServer}`)
@@ -44,7 +48,12 @@ describe("codapLaunchUrl", () => {
   })
 
   it("leaves no hash parameter for CFM to open ahead of the LARA launch state", () => {
-    const launchUrl = codapLaunchUrl("https://codap.concord.org/app/#file=examples:Mammals&shared=abc")
+    const fragment = "#file=examples:Mammals&shared=abc"
+    window.location.hash = fragment
+    expect(getHashParam("file")).toBe("examples:Mammals")
+    expect(getHashParam("shared")).toBe("abc")
+
+    const launchUrl = codapLaunchUrl(`https://codap.concord.org/app/${fragment}`)
     window.location.hash = new URL(launchUrl).hash
     expect(window.location.hash).not.toBe("")
     expect(getHashParam("file")).toBeNull()
