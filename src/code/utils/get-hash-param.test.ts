@@ -33,6 +33,12 @@ describe('getHashParam', () => {
     expect(getHashParam("file")).toBe("examples:Getting started")
   })
 
+  it('stops decoding once no encoded space or percent sign is left', () => {
+    // "%253A" decodes to "%3A", a literal sequence in the name that must not become ":"
+    setHash("#file=a%253Ab")
+    expect(getHashParam("file")).toBe("a%3Ab")
+  })
+
   it('returns a malformed value undecoded instead of throwing', () => {
     setHash("#file=examples:Getting%20started%%2020with%20CODAP.")
     expect(getHashParam("file")).toBe("examples:Getting%20started%%2020with%20CODAP.")
