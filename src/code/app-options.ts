@@ -52,6 +52,15 @@ export const resolveImportDialogSettings = (
   hideUrl: importSettings?.hideUrl ?? appSettings?.hideUrl
 })
 
+// Stacking levels (CSS z-index) for CFM's modal dialogs. Set them above the app's own dialogs
+// so that CFM's dialogs aren't hidden behind them while the rest of the page is inert.
+export interface CFMModalZIndexOptions {
+  // ordinary dialogs, such as open, save, share and import (default 10)
+  dialog?: number
+  // alerts, confirmations and the blocking modal (default 500); always kept above `dialog`
+  alert?: number
+}
+
 export interface CFMUIMenuOptions {
   className?: string
   // null => no menu; undefined => default menu
@@ -73,6 +82,7 @@ export interface CFMUIOptions extends CFMUIMenuOptions {
   confirmCloseIfDirty?: boolean
   shareDialog?: CFMShareDialogSettings
   importDialog?: CFMImportDialogSettings
+  modalZIndex?: CFMModalZIndexOptions
   clientToolBarPosition?: "top" | "left"
 }
 

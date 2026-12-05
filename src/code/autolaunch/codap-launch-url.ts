@@ -1,4 +1,5 @@
 import { Base64 } from "js-base64"
+import { safeDecodeURIComponent } from "../utils/safe-decode-uri-component"
 
 export const kDefaultCodapUrl = "https://codap.concord.org/releases/latest/"
 const kDocumentServerUrl = "https://document-store.concord.org/"
@@ -8,13 +9,7 @@ const paramName = (pair: string) => new URLSearchParams(pair).keys().next().valu
 const strictEncode = (text: string) =>
   encodeURIComponent(text).replace(/[!'()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
 
-const safeDecode = (text: string) => {
-  try {
-    return decodeURIComponent(text.replace(/\+/g, " "))
-  } catch {
-    return text
-  }
-}
+const safeDecode = (text: string) => safeDecodeURIComponent(text.replace(/\+/g, " "))
 
 // Encodes the fragment, `=` included, so CFM's hash reader in CODAP (`utils/get-hash-param.ts`), which splits on
 // `&` and `=` before decoding, finds no `file=` or `shared=` pair in it: either would open ahead of the LARA launch
