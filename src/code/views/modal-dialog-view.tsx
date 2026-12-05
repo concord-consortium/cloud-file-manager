@@ -1,6 +1,7 @@
 import classNames from "classnames"
 import React, { useRef } from "react"
 import ModalView from "./modal-view"
+import { useModalZIndex } from "./modal-z-index"
 import tr from "../utils/translate"
 
 let idCounter = 0
@@ -11,12 +12,13 @@ interface IProps {
   zIndex?: number
   close?: () => void
 }
-const ModalDialogView: React.FC<IProps> = ({ title, titleClassName, zIndex = 10, close, children }) => {
+const ModalDialogView: React.FC<IProps> = ({ title, titleClassName, zIndex, close, children }) => {
+  const { dialog: dialogZIndex } = useModalZIndex()
   const idRef = useRef(`modal-title-${++idCounter}`)
   const titleId = idRef.current
   const titleClasses = classNames('modal-dialog-title', titleClassName)
   return (
-    <ModalView zIndex={zIndex} close={close} ariaLabelledBy={titleId}>
+    <ModalView zIndex={zIndex ?? dialogZIndex} close={close} ariaLabelledBy={titleId}>
       <div className='modal-dialog' data-testid='cfm-dialog-shell'>
         <div className='modal-dialog-wrapper' data-testid='cfm-dialog-wrapper'>
           <div className={titleClasses} data-testid='cfm-dialog-title'>
