@@ -175,9 +175,15 @@ export interface CFMShareDialogSettings {
   serverUrlLabel?: string
 }
 
+// Set these for every import with `ui.importDialog`, or for one import by passing them as the second
+// argument of `client.importDataDialog(callback, settings)`, where each one set overrides `ui.importDialog`.
+// If the settings would hide both tabs, the dialog doesn't open and a warning is logged, so an app that
+// hides the local-file tab should also hide its own entry points for imports that can't use a URL.
 export interface CFMImportDialogSettings {
-  // leaves out the local-file tab, so the dialog has only the URL tab
+  // leaves out the local-file tab
   hideLocalFile?: boolean
+  // leaves out the URL tab
+  hideUrl?: boolean
 }
 
 // Stacking levels (CSS z-index) for CFM's modal dialogs. Set them above the app's own dialogs

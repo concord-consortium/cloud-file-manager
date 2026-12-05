@@ -3,12 +3,14 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { CFMImportDialogSettings } from '../app-options'
 import ImportTabbedDialog from './import-tabbed-dialog-view'
 
-const renderImportDialog = (importDialog?: CFMImportDialogSettings) => {
+const renderImportDialog = (importDialog?: CFMImportDialogSettings, settings?: CFMImportDialogSettings) => {
   const client = { alert: jest.fn(), appOptions: { ui: { importDialog } } }
   const callback = jest.fn()
   const close = jest.fn()
-  render(<ImportTabbedDialog dialog={{ callback }} close={close} client={client} />)
-  return { callback, close }
+  const { rerender } = render(<ImportTabbedDialog dialog={{ callback, settings }} close={close} client={client} />)
+  const rerenderDialog = () =>
+    rerender(<ImportTabbedDialog dialog={{ callback, settings }} close={close} client={client} />)
+  return { callback, close, rerenderDialog }
 }
 
 describe('ImportTabbedDialog', () => {
@@ -34,5 +36,28 @@ describe('ImportTabbedDialog', () => {
     fireEvent.click(screen.getByTestId('cfm-dialog-import-tab-url-import-button'))
     expect(callback).toHaveBeenCalledWith({ url: 'https://example.com/data.csv', via: 'select' })
     expect(close).toHaveBeenCalled()
+  })
+
+  const tabLabels = () => screen.getAllByRole('tab').map(tab => tab.textContent)
+
+  it('has only the local-file tab with hideUrl for one import', () => {
+    renderImportDialog(undefined, { hideUrl: true })
+    expect(tabLabels()).toEqual(['Local File'])
+    expect(screen.queryByTestId('cfm-dialog-import-tab-url-input')).not.toBeInTheDocument()
+  })
+
+  it('has only the local-file tab with the app-wide hideUrl', () => {
+    renderImportDialog({ hideUrl: true })
+    expect(tabLabels()).toEqual(['Local File'])
+  })
+
+  it('lets one import override the app-wide settings', () => {
+    renderImportDialog({ hideUrl: true }, { hideUrl: false })
+    expect(tabLabels()).toEqual(['Local File', 'URL'])
+  })
+
+  it('keeps the app-wide settings that one import leaves unset', () => {
+    renderImportDialog({ hideLocalFile: true }, {})
+    expect(tabLabels()).toEqual(['URL'])
   })
 })

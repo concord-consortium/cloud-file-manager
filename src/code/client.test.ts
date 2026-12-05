@@ -302,4 +302,20 @@ describe("CloudFileManagerClient", () => {
       expect(client.getCurrentUrl("#bang=boom")).toEqual("https://example.com/foo?bar=baz#bang=boom")
     })
   })
+
+  describe("importDataDialog", () => {
+    it("passes the import settings to the UI and the imported data to the callback", () => {
+      const client = new CloudFileManagerClient()
+      const importDataDialog = jest.spyOn(client._ui, "importDataDialog").mockImplementation(() => undefined)
+      const importedData = jest.fn()
+      client.listen(event => { if (event.type === "importedData") importedData(event.data) })
+      const callback = jest.fn()
+      client.importDataDialog(callback, { hideUrl: true })
+      expect(importDataDialog).toHaveBeenCalledWith(expect.any(Function), { hideUrl: true })
+      const data = { file: { name: "image.png" }, via: "select" }
+      importDataDialog.mock.calls[0][0](data)
+      expect(importedData).toHaveBeenCalledWith(data)
+      expect(callback).toHaveBeenCalledWith(data)
+    })
+  })
 })
