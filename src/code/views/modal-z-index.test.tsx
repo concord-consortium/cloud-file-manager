@@ -97,6 +97,16 @@ describe('modal z-index', () => {
       expect(overlayZIndex('cfm-blocking-modal')).toBe('3000')
     })
 
+    it('applies a zero dialog value rather than falling back to the stylesheet', () => {
+      const { unmount } = renderWith({ dialog: 0, alert: 0 }, <ModalDialogView title="Dialog" />)
+      expect(overlayZIndex('cfm-dialog-title')).toBe('0')
+      expect(contentZIndex('cfm-dialog-title')).toBe('1')
+      unmount()
+
+      renderWith({ dialog: 0, alert: 0 }, <AlertDialogView message="Alert" />)
+      expect(overlayZIndex('cfm-dialog-alert')).toBe('5')
+    })
+
     it('lets an explicit zIndex prop override the dialog value', () => {
       renderWith(zIndex, <ModalDialogView title="Dialog" zIndex={42} />)
       expect(overlayZIndex('cfm-dialog-title')).toBe('42')
