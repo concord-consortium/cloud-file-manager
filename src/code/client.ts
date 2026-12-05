@@ -15,7 +15,7 @@ import isString from './utils/is-string'
 import base64Array from 'base64-js' // https://github.com/beatgammit/base64-js
 import getQueryParam from './utils/get-query-param'
 
-import { CFMAppOptions, CFMMenuBarOptions, CFMMenuItem, CFMUIMenuOptions, isCustomClientProvider } from './app-options'
+import { CFMAppOptions, CFMImportDialogSettings, CFMMenuBarOptions, CFMMenuItem, CFMUIMenuOptions, isCustomClientProvider } from './app-options'
 import { CloudFileManagerUI, UIEventCallback }  from './ui'
 
 import LocalStorageProvider  from './providers/localstorage-provider'
@@ -486,10 +486,10 @@ class CloudFileManagerClient {
     return (typeof callback === 'function' ? callback(data) : undefined)
   }
 
-  importDataDialog(callback: (data: any) => void = null) {
+  importDataDialog(callback: (data: any) => void = null, settings?: CFMImportDialogSettings) {
     return this._ui.importDataDialog((data: any) => {
       return this.importData(data, callback)
-    })
+    }, settings)
   }
 
   readLocalFile(file: any, callback: (args: { name: string, content: any }) => void = null) {

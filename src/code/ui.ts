@@ -9,7 +9,7 @@
  * Full docs: https://github.com/decaffeinate/decaffeinate/blob/master/docs/suggestions.md
  */
 import { CloudFileManagerClient, ConfirmDialogParams } from './client'
-import { CFMMenu, CFMMenuBarOptions, CFMMenuItem, CFMUIMenuOptions, CFMUIOptions } from './app-options'
+import { CFMImportDialogSettings, CFMMenu, CFMMenuBarOptions, CFMMenuItem, CFMUIMenuOptions, CFMUIOptions } from './app-options'
 import tr  from './utils/translate'
 import isString  from './utils/is-string'
 import { SelectInteractiveStateDialogProps } from './views/select-interactive-state-dialog-view'
@@ -239,8 +239,8 @@ class CloudFileManagerUI {
     return this._showProviderDialog('openFile', (tr('~DIALOG.OPEN')), callback)
   }
 
-  importDataDialog(callback: UIEventCallback) {
-    return this.listenerCallback(new CloudFileManagerUIEvent('showImportDialog', {callback}))
+  importDataDialog(callback: UIEventCallback, settings?: CFMImportDialogSettings) {
+    return this.listenerCallback(new CloudFileManagerUIEvent('showImportDialog', { callback, settings }))
   }
 
   downloadDialog(filename: string, content: any, callback: UIEventCallback) {

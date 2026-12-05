@@ -39,6 +39,9 @@ export interface CFMImportDialogSettings {
   // inferred from providers lacking localFile, which would drop the tab for apps that already
   // list providers without it
   hideLocalFile?: boolean
+  // leaves out the URL tab, so the dialog has only the local-file tab; useful for an import that
+  // can't use a URL
+  hideUrl?: boolean
 }
 
 export interface CFMUIMenuOptions {
