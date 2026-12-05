@@ -1,5 +1,6 @@
 import React from 'react'
 import ModalView from './modal-view'
+import { useModalZIndex } from './modal-z-index'
 
 interface BlockingModalViewProps {
   title?: string
@@ -9,12 +10,13 @@ interface BlockingModalViewProps {
 }
 
 const BlockingModalView: React.FC<BlockingModalViewProps> = ({ title, message, close, onDrop }) => {
+  const { alert: alertZIndex } = useModalZIndex()
   const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
     onDrop?.(e)
   }
 
   return (
-    <ModalView zIndex={500} close={close} ariaLabel={title || message || "Dialog"}>
+    <ModalView zIndex={alertZIndex} close={close} ariaLabel={title || message || "Dialog"}>
       <div className="modal-dialog" data-testid="cfm-blocking-modal" onDrop={handleDrop}>
         <div className="modal-dialog-wrapper" data-testid="cfm-blocking-modal-wrapper">
           <div className="modal-dialog-title" data-testid="cfm-blocking-modal-title">

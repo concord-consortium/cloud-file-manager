@@ -10,6 +10,7 @@ import AlertDialog from './alert-dialog-view'
 import ConfirmDialog from './confirm-dialog-view'
 import ImportTabbedDialog from './import-tabbed-dialog-view'
 import SelectInteractiveStateDialog from './select-interactive-state-dialog-view'
+import { ModalZIndexProvider } from './modal-z-index'
 
 import tr from '../utils/translate'
 import isString from '../utils/is-string'
@@ -343,21 +344,23 @@ class AppView extends React.Component<IAppViewProps, IAppViewState> {
     }
 
     return (
-      <div>
-        {mainDialog}
-        {/* alert and confirm dialogs can be overlayed on other dialogs */}
-        {alertDialog && (
-          <AlertDialog
-            title={alertDialog.title}
-            message={alertDialog.message}
-            callback={alertDialog.callback}
-            close={this.closeAlert}
-          />
-        )}
-        {confirmDialog && (
-          <ConfirmDialog {...(_.merge({}, confirmDialog, { close: this.closeConfirm }) as any)} />
-        )}
-      </div>
+      <ModalZIndexProvider options={ui?.modalZIndex}>
+        <div>
+          {mainDialog}
+          {/* alert and confirm dialogs can be overlayed on other dialogs */}
+          {alertDialog && (
+            <AlertDialog
+              title={alertDialog.title}
+              message={alertDialog.message}
+              callback={alertDialog.callback}
+              close={this.closeAlert}
+            />
+          )}
+          {confirmDialog && (
+            <ConfirmDialog {...(_.merge({}, confirmDialog, { close: this.closeConfirm }) as any)} />
+          )}
+        </div>
+      </ModalZIndexProvider>
     )
   }
 

@@ -10,8 +10,8 @@ interface IProps {
 }
 
 const ModalView: React.FC<IProps> = ({ zIndex, close, ariaLabel, ariaLabelledBy, children }) => {
-  const overlayStyle = zIndex ? { zIndex } : undefined
-  const modalStyle = zIndex ? { zIndex: zIndex + 1 } : undefined
+  const overlayStyle = zIndex != null ? { zIndex } : undefined
+  const modalStyle = zIndex != null ? { zIndex: zIndex + 1 } : undefined
 
   // Capture the last focused interactive element before the dialog opened.
   // We use the global focus tracker because by the time this component mounts,

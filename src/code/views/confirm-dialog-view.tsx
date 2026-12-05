@@ -3,6 +3,7 @@ import classNames from 'classnames'
 import ModalDialogView from './modal-dialog-view'
 import tr from '../utils/translate'
 import DialogMessageView from './dialog-message-view'
+import { useModalZIndex } from './modal-z-index'
 import { sanitizeMenuItemKey } from '../utils/testids'
 
 interface ConfirmDialogViewProps {
@@ -33,6 +34,7 @@ const ConfirmDialogView: React.FC<ConfirmDialogViewProps> = ({
 }) => {
   const noButtonRef = useRef<HTMLButtonElement>(null)
   const yesButtonRef = useRef<HTMLButtonElement>(null)
+  const { alert: alertZIndex } = useModalZIndex()
 
   useEffect(() => {
     // Focus the "No"/reject button by default (safer action), or "Yes" if No is hidden
@@ -57,7 +59,7 @@ const ConfirmDialogView: React.FC<ConfirmDialogViewProps> = ({
     : 'cfm-dialog-confirm'
 
   return (
-    <ModalDialogView title={title || tr('~CONFIRM_DIALOG.TITLE')} close={reject} zIndex={500}>
+    <ModalDialogView title={title || tr('~CONFIRM_DIALOG.TITLE')} close={reject} zIndex={alertZIndex}>
       <div className={dialogClassName} data-testid={confirmWrapperTestId}>
         <DialogMessageView
           className="confirm-dialog-message"
