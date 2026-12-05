@@ -34,15 +34,23 @@ export interface CFMShareDialogSettings {
   serverUrlLabel?: string
 }
 
+// Set these for every import with `ui.importDialog`, or for one import as the second argument of
+// `client.importDataDialog`; each one set for an import overrides the app-wide value. If the
+// settings would hide both tabs, the dialog doesn't open and a warning is logged.
 export interface CFMImportDialogSettings {
-  // leaves out the local-file tab, so the dialog has only the URL tab; explicit rather than
-  // inferred from providers lacking localFile, which would drop the tab for apps that already
-  // list providers without it
+  // leaves out the local-file tab; explicit rather than inferred from providers lacking localFile,
+  // which would drop the tab for apps that already list providers without it
   hideLocalFile?: boolean
-  // leaves out the URL tab, so the dialog has only the local-file tab; useful for an import that
-  // can't use a URL
+  // leaves out the URL tab
   hideUrl?: boolean
 }
+
+export const resolveImportDialogSettings = (
+  appSettings?: CFMImportDialogSettings, importSettings?: CFMImportDialogSettings
+): CFMImportDialogSettings => ({
+  hideLocalFile: importSettings?.hideLocalFile ?? appSettings?.hideLocalFile,
+  hideUrl: importSettings?.hideUrl ?? appSettings?.hideUrl
+})
 
 export interface CFMUIMenuOptions {
   className?: string

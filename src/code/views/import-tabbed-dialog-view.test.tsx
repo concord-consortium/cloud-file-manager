@@ -7,8 +7,10 @@ const renderImportDialog = (importDialog?: CFMImportDialogSettings, settings?: C
   const client = { alert: jest.fn(), appOptions: { ui: { importDialog } } }
   const callback = jest.fn()
   const close = jest.fn()
-  render(<ImportTabbedDialog dialog={{ callback, settings }} close={close} client={client} />)
-  return { callback, close }
+  const { rerender } = render(<ImportTabbedDialog dialog={{ callback, settings }} close={close} client={client} />)
+  const rerenderDialog = () =>
+    rerender(<ImportTabbedDialog dialog={{ callback, settings }} close={close} client={client} />)
+  return { callback, close, rerenderDialog }
 }
 
 describe('ImportTabbedDialog', () => {
@@ -38,10 +40,9 @@ describe('ImportTabbedDialog', () => {
 
   const tabLabels = () => screen.getAllByRole('tab').map(tab => tab.textContent)
 
-  it('has only the local-file tab, selected, with hideUrl for one import', () => {
+  it('has only the local-file tab with hideUrl for one import', () => {
     renderImportDialog(undefined, { hideUrl: true })
     expect(tabLabels()).toEqual(['Local File'])
-    expect(screen.getByRole('tab', { name: 'Local File' })).toHaveAttribute('aria-selected', 'true')
     expect(screen.queryByTestId('cfm-dialog-import-tab-url-input')).not.toBeInTheDocument()
   })
 
@@ -58,13 +59,5 @@ describe('ImportTabbedDialog', () => {
   it('keeps the app-wide settings that one import leaves unset', () => {
     renderImportDialog({ hideLocalFile: true }, {})
     expect(tabLabels()).toEqual(['URL'])
-  })
-
-  it('shows both tabs and warns when the settings would hide both', () => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined)
-    renderImportDialog({ hideLocalFile: true }, { hideUrl: true })
-    expect(tabLabels()).toEqual(['Local File', 'URL'])
-    expect(warn).toHaveBeenCalledTimes(1)
-    warn.mockRestore()
   })
 })

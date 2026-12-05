@@ -9,7 +9,7 @@
  * Full docs: https://github.com/decaffeinate/decaffeinate/blob/master/docs/suggestions.md
  */
 import { CloudFileManagerClient, ConfirmDialogParams } from './client'
-import { CFMImportDialogSettings, CFMMenu, CFMMenuBarOptions, CFMMenuItem, CFMUIMenuOptions, CFMUIOptions } from './app-options'
+import { CFMImportDialogSettings, CFMMenu, CFMMenuBarOptions, CFMMenuItem, CFMUIMenuOptions, CFMUIOptions, resolveImportDialogSettings } from './app-options'
 import tr  from './utils/translate'
 import isString  from './utils/is-string'
 import { SelectInteractiveStateDialogProps } from './views/select-interactive-state-dialog-view'
@@ -240,6 +240,12 @@ class CloudFileManagerUI {
   }
 
   importDataDialog(callback: UIEventCallback, settings?: CFMImportDialogSettings) {
+    const { hideLocalFile, hideUrl } =
+      resolveImportDialogSettings(this.client.appOptions?.ui?.importDialog, settings)
+    if (hideLocalFile && hideUrl) {
+      console.warn("CFM: the import dialog settings hide both of its tabs, so the dialog isn't opened")
+      return
+    }
     return this.listenerCallback(new CloudFileManagerUIEvent('showImportDialog', { callback, settings }))
   }
 

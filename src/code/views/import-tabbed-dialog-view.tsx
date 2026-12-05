@@ -5,7 +5,7 @@ import ModalTabbedDialog from './modal-tabbed-dialog-view'
 import LocalFileTab from './local-file-tab-list-view'
 import UrlTab from './url-tab-view'
 import { CloudMetadata } from '../providers/provider-interface'
-import { CFMImportDialogSettings } from '../app-options'
+import { CFMImportDialogSettings, resolveImportDialogSettings } from '../app-options'
 
 interface ImportTabbedDialogProps {
   dialog: {
@@ -47,13 +47,9 @@ const ImportTabbedDialog: React.FC<ImportTabbedDialogProps> = ({ dialog, close, 
     dialog.callback?.({ url, via })
   }
 
-  const appSettings = client.appOptions?.ui?.importDialog
-  let hideLocalFile = dialog.settings?.hideLocalFile ?? appSettings?.hideLocalFile
-  let hideUrl = dialog.settings?.hideUrl ?? appSettings?.hideUrl
-  if (hideLocalFile && hideUrl) {
-    console.warn("CFM: the import dialog settings hide both tabs, so both are shown")
-    hideLocalFile = hideUrl = false
-  }
+  // ui.importDataDialog doesn't open the dialog when these would hide both tabs
+  const { hideLocalFile, hideUrl } =
+    resolveImportDialogSettings(client.appOptions?.ui?.importDialog, dialog.settings)
   const allTabs = [
     TabbedPanel.Tab({
       label: tr("~IMPORT.LOCAL_FILE"),
