@@ -31,16 +31,19 @@ describe('resolveModalZIndex', () => {
     expect(resolveModalZIndex({ dialog: 2000, alert: 3000 })).toEqual({ dialog: 2000, alert: 3000 })
   })
 
-  it('keeps alerts above the dialog content when the app sets them at or below dialogs', () => {
-    // alerts are kept at least five above dialogs
-    expect(resolveModalZIndex({ dialog: 2000 })).toEqual({ dialog: 2000, alert: 2005 })
-    expect(resolveModalZIndex({ dialog: 2000, alert: 2004 })).toEqual({ dialog: 2000, alert: 2005 })
-    expect(resolveModalZIndex({ dialog: 2000, alert: 1000 })).toEqual({ dialog: 2000, alert: 2005 })
-    expect(resolveModalZIndex({ dialog: 2000, alert: 2005 })).toEqual({ dialog: 2000, alert: 2005 })
+  it('keeps alerts above dialogs when the app sets them at or below dialogs', () => {
+    expect(resolveModalZIndex({ dialog: 2000 })).toEqual({ dialog: 2000, alert: 2001 })
+    expect(resolveModalZIndex({ dialog: 2000, alert: 2000 })).toEqual({ dialog: 2000, alert: 2001 })
+    expect(resolveModalZIndex({ dialog: 2000, alert: 1000 })).toEqual({ dialog: 2000, alert: 2001 })
+  })
+
+  it('uses an alert value just above dialogs as the app sets it', () => {
+    expect(resolveModalZIndex({ dialog: 2000, alert: 2001 })).toEqual({ dialog: 2000, alert: 2001 })
+    expect(resolveModalZIndex({ dialog: 2000, alert: 2002 })).toEqual({ dialog: 2000, alert: 2002 })
   })
 
   it('also keeps alerts above dialogs when only the alert is lowered', () => {
-    expect(resolveModalZIndex({ alert: 5 })).toEqual({ dialog: 10, alert: 15 })
+    expect(resolveModalZIndex({ alert: 5 })).toEqual({ dialog: 10, alert: 11 })
   })
 })
 
@@ -104,7 +107,7 @@ describe('modal z-index', () => {
       unmount()
 
       renderWith({ dialog: 0, alert: 0 }, <AlertDialogView message="Alert" />)
-      expect(overlayZIndex('cfm-dialog-alert')).toBe('5')
+      expect(overlayZIndex('cfm-dialog-alert')).toBe('1')
     })
 
     it('lets an explicit zIndex prop override the dialog value', () => {

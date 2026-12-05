@@ -8,13 +8,11 @@ export interface ModalZIndex {
 
 const kDefaultDialogZIndex = 10
 const kDefaultAlertZIndex = 500
-const kMinAlertOffset = 5
 
-// Fills in the defaults and keeps alerts above dialogs. Each modal uses a few z-index values
-// above its own (its content sits one above its overlay), so alerts are kept well clear of them.
+// Fills in the defaults and keeps alerts above dialogs.
 export function resolveModalZIndex(options?: CFMModalZIndexOptions): ModalZIndex {
   const dialog = options?.dialog ?? kDefaultDialogZIndex
-  const alert = Math.max(options?.alert ?? kDefaultAlertZIndex, dialog + kMinAlertOffset)
+  const alert = Math.max(options?.alert ?? kDefaultAlertZIndex, dialog + 1)
   return { dialog, alert }
 }
 
