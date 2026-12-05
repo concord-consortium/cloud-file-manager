@@ -34,4 +34,14 @@ describe('getQueryParam', () => {
     setQueryParams("foo=bar")
     expect(getQueryParam("foo")).toBe('bar')
   })
+
+  it('should decode encoded values', () => {
+    setQueryParams("foo=a%20b")
+    expect(getQueryParam("foo")).toBe('a b')
+  })
+
+  it('should return malformed values undecoded instead of throwing', () => {
+    setQueryParams("foo=a%%20b")
+    expect(getQueryParam("foo")).toBe('a%%20b')
+  })
 })

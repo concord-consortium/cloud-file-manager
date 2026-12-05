@@ -45,6 +45,9 @@ describe("codapLaunchUrl", () => {
       .toBe(`https://codap.concord.org/app/?${documentServer}#file%3Da%2Bb%20c`)
     expect(codapLaunchUrl("https://codap.concord.org/app/#file=%E0%A4%A"))
       .toBe(`https://codap.concord.org/app/?${documentServer}#file%3D%25E0%25A4%25A`)
+    // a malformed fragment is kept as written, except that "+" is a space, as in a well-formed one
+    expect(codapLaunchUrl("https://codap.concord.org/app/#file=a+b%"))
+      .toBe(`https://codap.concord.org/app/?${documentServer}#file%3Da%20b%25`)
   })
 
   it("leaves no hash parameter for CFM to open ahead of the LARA launch state", () => {
