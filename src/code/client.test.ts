@@ -1,5 +1,5 @@
 import {CloudFileManagerClient, CloudFileManagerClientEvent} from "./client"
-import { CloudContent } from "./providers/provider-interface"
+import { CloudContent, CloudMetadata, cloudContentFactory } from "./providers/provider-interface"
 import { getCurrentLanguage } from "./utils/translate"
 
 jest.mock('@concord-consortium/lara-interactive-api')
@@ -236,6 +236,76 @@ describe("CloudFileManagerClient", () => {
         expect(getCurrentLanguage()).not.toBe("xx-fail")
         done()
       })
+    })
+  })
+
+  describe("exceptions while opening loaded content", () => {
+    let client: CloudFileManagerClient
+    let alert: jest.SpyInstance
+    let ready: jest.SpyInstance
+    let consoleError: jest.SpyInstance
+    const content = () => cloudContentFactory.createEnvelopedCloudContent({ content: {} })
+
+    beforeEach(() => {
+      client = new CloudFileManagerClient()
+      // invoke the alert's dismissal callback immediately
+      alert = jest.spyOn(client, "alert").mockImplementation((msg: string, cb: any) => cb?.())
+      ready = jest.spyOn(client, "ready").mockImplementation(() => undefined)
+      consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined)
+      // e.g. a host contentLoadFilter that throws
+      jest.spyOn(client, "_filterLoadedContent").mockImplementation(() => {
+        throw new Error("filter failed")
+      })
+    })
+    afterEach(() => {
+      jest.restoreAllMocks()
+    })
+
+    test("openSharedContent alerts and signals ready", () => {
+      const loadSharedContent = jest.fn((id: string, cb: any) =>
+        cb(null, content(), new CloudMetadata({ filename: "shared" })))
+      client.state.shareProvider = { loadSharedContent } as any
+      expect(() => client.openSharedContent("1234")).not.toThrow()
+      expect(loadSharedContent).toHaveBeenCalledTimes(1)
+      expect(alert).toHaveBeenCalledTimes(1)
+      expect(alert.mock.calls[0][0]).toContain("filter failed")
+      expect(ready).toHaveBeenCalledTimes(1)
+      expect(consoleError).toHaveBeenCalled()
+    })
+
+    test("openFile alerts and signals ready", () => {
+      const provider = {
+        can: () => true,
+        load: jest.fn((md: CloudMetadata, cb: any) => cb(null, content())),
+        fileOpened: jest.fn()
+      }
+      const metadata = new CloudMetadata({ filename: "doc", provider: provider as any })
+      const callback = jest.fn()
+      expect(() => client.openFile(metadata, callback)).not.toThrow()
+      expect(alert).toHaveBeenCalledTimes(1)
+      expect(alert.mock.calls[0][0]).toContain("filter failed")
+      expect(ready).toHaveBeenCalledTimes(1)
+      expect(callback).not.toHaveBeenCalled()
+      expect(provider.fileOpened).not.toHaveBeenCalled()
+      expect(consoleError).toHaveBeenCalled()
+    })
+
+    test("revertToShared alerts without signaling ready again", () => {
+      const loadSharedContent = jest.fn((id: string, cb: any) =>
+        cb(null, content(), new CloudMetadata({ filename: "shared" })))
+      client.state.shareProvider = { loadSharedContent } as any
+      client.state.currentContent = cloudContentFactory.createEnvelopedCloudContent({
+        content: {}, sharedDocumentUrl: "https://example.com/shared/doc.json"
+      })
+      const callback = jest.fn()
+      expect(() => client.revertToShared(callback)).not.toThrow()
+      expect(loadSharedContent).toHaveBeenCalledTimes(1)
+      expect(alert).toHaveBeenCalledTimes(1)
+      expect(alert.mock.calls[0][0]).toContain("filter failed")
+      // reverting happens after startup, so the client is already ready
+      expect(ready).not.toHaveBeenCalled()
+      expect(callback).not.toHaveBeenCalled()
+      expect(consoleError).toHaveBeenCalled()
     })
   })
 

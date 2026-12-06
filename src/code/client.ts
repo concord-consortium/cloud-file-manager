@@ -438,14 +438,16 @@ class CloudFileManagerClient {
         if (err) {
           return this.alert(err, () => this.ready())
         }
-        // should wait to close current file until client signals open is complete
-        this._closeCurrentFile()
-        content = this._filterLoadedContent(content)
-        this._fileOpened(content, metadata, {openedContent: content.clone()}, this._getHashParams(metadata))
-        if (typeof callback === 'function') {
-          callback(content, metadata)
-        }
-        return metadata.provider.fileOpened(content, metadata)
+        this._openLoadedContent(() => {
+          // should wait to close current file until client signals open is complete
+          this._closeCurrentFile()
+          content = this._filterLoadedContent(content)
+          this._fileOpened(content, metadata, {openedContent: content.clone()}, this._getHashParams(metadata))
+          if (typeof callback === 'function') {
+            callback(content, metadata)
+          }
+          metadata.provider.fileOpened(content, metadata)
+        }, () => this.ready())
       })
     } else {
       return this.openFileDialog(callback)
@@ -536,8 +538,10 @@ class CloudFileManagerClient {
           this.alert(err, () => this.ready())
         }
         else {
-          content = this._filterLoadedContent(content)
-          this._fileOpened(content, metadata, {overwritable: false, openedContent: content.clone()})
+          this._openLoadedContent(() => {
+            content = this._filterLoadedContent(content)
+            this._fileOpened(content, metadata, {overwritable: false, openedContent: content.clone()})
+          }, () => this.ready())
         }
       })
     }
@@ -988,13 +992,16 @@ class CloudFileManagerClient {
         if (err) {
           return this.alert(err)
         }
-        content = this._filterLoadedContent(content)
-        this.state.currentContent.copyMetadataTo(content)
-        if (!metadata.name && (docName = content.get('docName'))) {
-          metadata.name = docName
-        }
-        this._fileOpened(content, metadata, {dirty: true, openedContent: content.clone()})
-        return callback?.(null)
+        // the client is already running, so there's no need to signal ready()
+        this._openLoadedContent(() => {
+          content = this._filterLoadedContent(content)
+          this.state.currentContent.copyMetadataTo(content)
+          if (!metadata.name && (docName = content.get('docName'))) {
+            metadata.name = docName
+          }
+          this._fileOpened(content, metadata, {dirty: true, openedContent: content.clone()})
+          callback?.(null)
+        })
       })
     }
   }
@@ -1497,6 +1504,16 @@ class CloudFileManagerClient {
         return (e as any).returnValue = true
       }
     })
+  }
+
+  // Runs client-side open steps; on an exception, reports it, alerts, and calls onAlertDismissed (e.g. to signal ready).
+  _openLoadedContent(open: () => void, onAlertDismissed?: () => void) {
+    try {
+      open()
+    } catch (e) {
+      reportError(e)
+      this.alert(tr("~CLIENT_ERROR.UNABLE_TO_OPEN", { message: e?.message ?? String(e) }), onAlertDismissed)
+    }
   }
 
   _filterLoadedContent(content: any) {

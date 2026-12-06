@@ -140,6 +140,7 @@
   "~URL_TAB.IMPORT": "Import",
 
   "~CLIENT_ERROR.TITLE": "Error",
+  "~CLIENT_ERROR.UNABLE_TO_OPEN": "Unable to open the document.<br><br>%{message}",
 
   "~ALERT_DIALOG.TITLE": "Alert",
   "~ALERT_DIALOG.CLOSE": "Close",
@@ -172,6 +173,9 @@
 
   "~DOCSTORE.LOAD_403_ERROR": "You don't have permission to load %{filename}.<br><br>If you are using some else's shared document it may have been unshared.",
   "~DOCSTORE.LOAD_SHARED_404_ERROR": "Unable to load the requested shared document.<br><br>Perhaps the file was not shared?",
+  "~DOCSTORE.LOAD_SHARED_HTTP_ERROR": "Unable to load the requested shared document (HTTP error %{status}).",
+  "~DOCSTORE.LOAD_SHARED_NETWORK_ERROR": "Unable to load the requested shared document.<br><br>Please check your network connection and try again.",
+  "~DOCSTORE.LOAD_SHARED_PARSE_ERROR": "Unable to load the requested shared document.<br><br>The document could not be read.",
   "~DOCSTORE.LOAD_404_ERROR": "Unable to load %{filename}",
   "~DOCSTORE.SAVE_403_ERROR": "You don't have permission to save '%{filename}'.<br><br>You may need to log in again.",
   "~DOCSTORE.SAVE_DUPLICATE_ERROR": "Unable to create %{filename}.  File already exists.",
