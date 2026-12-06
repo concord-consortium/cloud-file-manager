@@ -61,10 +61,7 @@ class S3Provider extends ProviderInterface {
   }
 
   loadFromUrl(documentUrl: string, metadata: CloudMetadata, callback: ProviderLoadCallback) {
-    // Error handlers are passed as the second argument to `then()` rather than
-    // as a trailing `catch()`, so that an exception thrown by the success
-    // callback (i.e. by the client opening the document) isn't reported as a
-    // load failure, which would invoke the callback a second time.
+    // Error handlers are passed to `then()`, not `catch()`, so an exception in the success callback isn't reported as a second load failure.
     return fetch(documentUrl)
       .then(response => {
         if (!response.ok) {
@@ -79,7 +76,9 @@ class S3Provider extends ProviderInterface {
             try {
               content = this.createContentFromData(data, metadata)
             } catch (e) {
-              callback(`Unable to load '${metadata.name}': ${e.message}`)
+              // valid JSON that isn't a document (e.g. `null`)
+              reportError(e)
+              callback(tr("~DOCSTORE.LOAD_SHARED_PARSE_ERROR"))
               return
             }
             return callback(null, content)

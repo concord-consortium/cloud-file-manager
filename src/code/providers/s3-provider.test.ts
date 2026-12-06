@@ -14,8 +14,11 @@ describe("S3ShareProvider", () => {
         const contentId = "1234"
         const metadata = new CloudMetadata({filename: "test", sharedContentId: contentId})
         const callback = (err:string, content: any) => true
-        provider.loadFromUrl = async (string) => { expect(string).toMatch("legacy-document-store/1234") }
+        const loadFromUrl = jest.fn(() => Promise.resolve())
+        provider.loadFromUrl = loadFromUrl
         provider.load(metadata, callback)
+        expect(loadFromUrl).toHaveBeenCalledTimes(1)
+        expect(loadFromUrl).toHaveBeenCalledWith(expect.stringMatching("legacy-document-store/1234"), metadata, callback)
       })
     })
 
@@ -24,8 +27,11 @@ describe("S3ShareProvider", () => {
         const urlToContent = "https://somethingcool/1234sdfsf/foo.txt"
         const metadata = new CloudMetadata({filename: "test", sharedContentId: urlToContent})
         const callback = (err:string, content: any) => true
-        provider.loadFromUrl = async (string) => { expect(string).toBe(urlToContent) }
+        const loadFromUrl = jest.fn(() => Promise.resolve())
+        provider.loadFromUrl = loadFromUrl
         provider.load(metadata, callback)
+        expect(loadFromUrl).toHaveBeenCalledTimes(1)
+        expect(loadFromUrl).toHaveBeenCalledWith(urlToContent, metadata, callback)
       })
     })
 
@@ -46,13 +52,12 @@ describe("S3ShareProvider", () => {
     })
     // Resolves with the first callback invocation, and waits briefly so a
     // second, unexpected invocation would also be recorded.
-    const loadAndCollect = (onCall?: (err: any, content: any) => void) => {
+    const loadAndCollect = (metadata = new CloudMetadata({ filename: "test" })) => {
       const calls: Array<[any, any]> = []
       return new Promise<Array<[any, any]>>(resolve => {
-        fetchProvider.loadFromUrl(url, new CloudMetadata({ filename: "test" }), (err: any, content: any) => {
+        fetchProvider.loadFromUrl(url, metadata, (err: any, content: any) => {
           calls.push([err, content])
           setTimeout(() => resolve(calls), 10)
-          onCall?.(err, content)
         })
       })
     }
@@ -93,6 +98,16 @@ describe("S3ShareProvider", () => {
       expect(calls[0][0]).toBe(tr("~DOCSTORE.LOAD_SHARED_PARSE_ERROR"))
     })
 
+    it("reports a valid-JSON body that isn't a document as a parse error", async () => {
+      const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined)
+      mockFetch(() => Promise.resolve(jsonResponse(200, null)))
+      const calls = await loadAndCollect()
+      expect(calls).toHaveLength(1)
+      expect(calls[0][0]).toBe(tr("~DOCSTORE.LOAD_SHARED_PARSE_ERROR"))
+      expect(consoleError).toHaveBeenCalledTimes(1)
+      consoleError.mockRestore()
+    })
+
     it("reports a non-404 HTTP error with its status", async () => {
       mockFetch(() => Promise.resolve({
         ok: false,
@@ -114,10 +129,12 @@ describe("S3ShareProvider", () => {
 
     it("passes the loaded content to the callback on success", async () => {
       mockFetch(() => Promise.resolve(jsonResponse(200, { name: "My Doc", content: {} })))
-      const calls = await loadAndCollect()
+      const metadata = new CloudMetadata({})
+      const calls = await loadAndCollect(metadata)
       expect(calls).toHaveLength(1)
       expect(calls[0][0]).toBeNull()
-      expect(calls[0][1]).toBeDefined()
+      expect(metadata.name).toBe("My Doc")
+      expect(calls[0][1].get("docName")).toBe(metadata.filename)
     })
 
     it("doesn't report an exception thrown by the success callback as a load failure", async () => {

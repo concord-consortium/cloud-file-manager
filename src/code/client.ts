@@ -1506,10 +1506,7 @@ class CloudFileManagerClient {
     })
   }
 
-  // Runs the client-side steps of opening loaded content. An exception there
-  // (e.g. from a host contentLoadFilter or an 'openedFile' listener) would
-  // otherwise go unhandled, and could leave the client waiting for 'ready', so
-  // report it, alert the user and call `onAlertDismissed` (e.g. to signal ready).
+  // Runs client-side open steps; on an exception, reports it, alerts, and calls onAlertDismissed (e.g. to signal ready).
   _openLoadedContent(open: () => void, onAlertDismissed?: () => void) {
     try {
       open()
