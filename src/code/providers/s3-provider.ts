@@ -61,36 +61,54 @@ class S3Provider extends ProviderInterface {
   }
 
   loadFromUrl(documentUrl: string, metadata: CloudMetadata, callback: ProviderLoadCallback) {
-    fetch(documentUrl)
+    // Error handlers are passed as the second argument to `then()` rather than
+    // as a trailing `catch()`, so that an exception thrown by the success
+    // callback (i.e. by the client opening the document) isn't reported as a
+    // load failure, which would invoke the callback a second time.
+    return fetch(documentUrl)
       .then(response => {
-        if (response.status === 404) {
-          callback(tr("~DOCSTORE.LOAD_SHARED_404_ERROR"))
-        } else {
-          return response.json()
-            .then(data => {
-              const content = cloudContentFactory.createEnvelopedCloudContent(data)
-              // for documents loaded by id or other means (besides name),
-              // capture the name for use in the CFM interface.
-              // 'docName' at the top level for CFM-wrapped documents
-              // 'name' at the top level for unwrapped documents (e.g. CODAP)
-              // 'name' at the top level of 'content' for wrapped CODAP documents
-              const name =
-                metadata.name
-                || metadata.providerData.name
-                || data.docName
-                || data.name
-                || data.content?.name
-              metadata.rename(name)
-              if (metadata.name) {
-                content.addMetadata({ docName: metadata.filename })
-              }
-              return callback(null, content)
-            })
-            .catch(e => { // eslint-disable-line @typescript-eslint/dot-notation
-              callback(`Unable to load '${metadata.name}': ${e.message}`)
-            })
+        if (!response.ok) {
+          callback(response.status === 404
+                    ? tr("~DOCSTORE.LOAD_SHARED_404_ERROR")
+                    : tr("~DOCSTORE.LOAD_SHARED_HTTP_ERROR", { status: String(response.status) }))
+          return
         }
+        return response.json()
+          .then(data => {
+            let content
+            try {
+              content = this.createContentFromData(data, metadata)
+            } catch (e) {
+              callback(`Unable to load '${metadata.name}': ${e.message}`)
+              return
+            }
+            return callback(null, content)
+          }, e => {
+            callback(`Unable to load '${metadata.name}': ${e.message}`)
+          })
+      }, () => {
+        callback(tr("~DOCSTORE.LOAD_SHARED_NETWORK_ERROR"))
       })
+  }
+
+  private createContentFromData(data: any, metadata: CloudMetadata) {
+    const content = cloudContentFactory.createEnvelopedCloudContent(data)
+    // for documents loaded by id or other means (besides name),
+    // capture the name for use in the CFM interface.
+    // 'docName' at the top level for CFM-wrapped documents
+    // 'name' at the top level for unwrapped documents (e.g. CODAP)
+    // 'name' at the top level of 'content' for wrapped CODAP documents
+    const name =
+      metadata.name
+      || metadata.providerData.name
+      || data.docName
+      || data.name
+      || data.content?.name
+    metadata.rename(name)
+    if (metadata.name) {
+      content.addMetadata({ docName: metadata.filename })
+    }
+    return content
   }
 
   private getLoadUrlFromSharedContentId(sharedDocumentId: string) {
