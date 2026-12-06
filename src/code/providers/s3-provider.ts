@@ -84,7 +84,11 @@ class S3Provider extends ProviderInterface {
             }
             return callback(null, content)
           }, e => {
-            callback(`Unable to load '${metadata.name}': ${e.message}`)
+            // invalid JSON rejects with a SyntaxError; anything else (e.g. a
+            // TypeError or AbortError) means the body couldn't be read
+            callback(e instanceof SyntaxError
+                      ? tr("~DOCSTORE.LOAD_SHARED_PARSE_ERROR")
+                      : tr("~DOCSTORE.LOAD_SHARED_NETWORK_ERROR"))
           })
       }, () => {
         callback(tr("~DOCSTORE.LOAD_SHARED_NETWORK_ERROR"))

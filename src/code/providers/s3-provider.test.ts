@@ -71,6 +71,28 @@ describe("S3ShareProvider", () => {
       expect(calls[0][0]).toBe(tr("~DOCSTORE.LOAD_SHARED_NETWORK_ERROR"))
     })
 
+    it("reports a network failure while reading the response body as a network error", async () => {
+      mockFetch(() => Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.reject(new TypeError("Failed to fetch"))
+      }))
+      const calls = await loadAndCollect()
+      expect(calls).toHaveLength(1)
+      expect(calls[0][0]).toBe(tr("~DOCSTORE.LOAD_SHARED_NETWORK_ERROR"))
+    })
+
+    it("reports a response body that isn't valid JSON as a parse error", async () => {
+      mockFetch(() => Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.reject(new SyntaxError("Unexpected token <"))
+      }))
+      const calls = await loadAndCollect()
+      expect(calls).toHaveLength(1)
+      expect(calls[0][0]).toBe(tr("~DOCSTORE.LOAD_SHARED_PARSE_ERROR"))
+    })
+
     it("reports a non-404 HTTP error with its status", async () => {
       mockFetch(() => Promise.resolve({
         ok: false,
