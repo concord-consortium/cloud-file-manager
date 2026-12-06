@@ -140,6 +140,7 @@
   "~URL_TAB.IMPORT": "Import",
 
   "~CLIENT_ERROR.TITLE": "Error",
+  "~CLIENT_ERROR.UNABLE_TO_OPEN": "Unable to open the document.<br><br>%{message}",
 
   "~ALERT_DIALOG.TITLE": "Alert",
   "~ALERT_DIALOG.CLOSE": "Close",
