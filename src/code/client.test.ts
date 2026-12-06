@@ -289,6 +289,24 @@ describe("CloudFileManagerClient", () => {
       expect(provider.fileOpened).not.toHaveBeenCalled()
       expect(consoleError).toHaveBeenCalled()
     })
+
+    test("revertToShared alerts without signaling ready again", () => {
+      const loadSharedContent = jest.fn((id: string, cb: any) =>
+        cb(null, content(), new CloudMetadata({ filename: "shared" })))
+      client.state.shareProvider = { loadSharedContent } as any
+      client.state.currentContent = cloudContentFactory.createEnvelopedCloudContent({
+        content: {}, sharedDocumentUrl: "https://example.com/shared/doc.json"
+      })
+      const callback = jest.fn()
+      expect(() => client.revertToShared(callback)).not.toThrow()
+      expect(loadSharedContent).toHaveBeenCalledTimes(1)
+      expect(alert).toHaveBeenCalledTimes(1)
+      expect(alert.mock.calls[0][0]).toContain("filter failed")
+      // reverting happens after startup, so the client is already ready
+      expect(ready).not.toHaveBeenCalled()
+      expect(callback).not.toHaveBeenCalled()
+      expect(consoleError).toHaveBeenCalled()
+    })
   })
 
   describe("saveCopiedFile", () => {

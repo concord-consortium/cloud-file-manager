@@ -447,7 +447,7 @@ class CloudFileManagerClient {
             callback(content, metadata)
           }
           metadata.provider.fileOpened(content, metadata)
-        })
+        }, () => this.ready())
       })
     } else {
       return this.openFileDialog(callback)
@@ -541,7 +541,7 @@ class CloudFileManagerClient {
           this._openLoadedContent(() => {
             content = this._filterLoadedContent(content)
             this._fileOpened(content, metadata, {overwritable: false, openedContent: content.clone()})
-          })
+          }, () => this.ready())
         }
       })
     }
@@ -992,13 +992,16 @@ class CloudFileManagerClient {
         if (err) {
           return this.alert(err)
         }
-        content = this._filterLoadedContent(content)
-        this.state.currentContent.copyMetadataTo(content)
-        if (!metadata.name && (docName = content.get('docName'))) {
-          metadata.name = docName
-        }
-        this._fileOpened(content, metadata, {dirty: true, openedContent: content.clone()})
-        return callback?.(null)
+        // the client is already running, so there's no need to signal ready()
+        this._openLoadedContent(() => {
+          content = this._filterLoadedContent(content)
+          this.state.currentContent.copyMetadataTo(content)
+          if (!metadata.name && (docName = content.get('docName'))) {
+            metadata.name = docName
+          }
+          this._fileOpened(content, metadata, {dirty: true, openedContent: content.clone()})
+          callback?.(null)
+        })
       })
     }
   }
@@ -1505,13 +1508,14 @@ class CloudFileManagerClient {
 
   // Runs the client-side steps of opening loaded content. An exception there
   // (e.g. from a host contentLoadFilter or an 'openedFile' listener) would
-  // otherwise leave the client waiting for 'ready', so report it and recover.
-  _openLoadedContent(open: () => void) {
+  // otherwise go unhandled, and could leave the client waiting for 'ready', so
+  // report it, alert the user and call `onAlertDismissed` (e.g. to signal ready).
+  _openLoadedContent(open: () => void, onAlertDismissed?: () => void) {
     try {
       open()
     } catch (e) {
       reportError(e)
-      this.alert(tr("~CLIENT_ERROR.UNABLE_TO_OPEN", { message: e?.message ?? String(e) }), () => this.ready())
+      this.alert(tr("~CLIENT_ERROR.UNABLE_TO_OPEN", { message: e?.message ?? String(e) }), onAlertDismissed)
     }
   }
 
