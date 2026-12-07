@@ -4,7 +4,6 @@ import tr from '../utils/translate'
 import { CloudMetadata } from './provider-interface'
 import ReadOnlyProvider from './readonly-provider'
 
-// What the fake transport answers with: an HTTP status and body, or no response at all.
 type FakeResponse = { status: number, body: string } | { networkFailure: true }
 let fakeResponse: FakeResponse
 

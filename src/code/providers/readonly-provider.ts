@@ -53,12 +53,12 @@ class ReadOnlyProvider extends ProviderInterface {
 
   load(metadata: CloudMetadata, callback: (err: string | null, content?: any) => void) {
     if (metadata && !isArray(metadata && (metadata.type === CloudMetadata.File))) {
+      const loadError = (key: string, vars: Record<string, string> = {}) =>
+        tr(key, { filename: metadata.name, ...vars })
       if (metadata.content != null) {
         callback(null, metadata.content)
 
       } else if (metadata.url != null) {
-        const loadError = (key: string, vars: Record<string, string> = {}) =>
-          tr(key, { filename: metadata.name, ...vars })
         // jsonp: false on every load here: otherwise jQuery loads a link ending in `=?` (or with `=?&`) or containing `??` as a script
         $.ajax({
           dataType: 'json',
@@ -88,7 +88,7 @@ class ReadOnlyProvider extends ProviderInterface {
           if (file != null) {
             this.load(file, callback)          // call load again with found file, as it may be remote
           } else {
-            callback(tr("~READ_ONLY.LOAD_404_ERROR", { filename: metadata.name }))
+            callback(loadError("~READ_ONLY.LOAD_404_ERROR"))
           }
         })
       }
