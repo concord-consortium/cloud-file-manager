@@ -140,6 +140,11 @@
         margin-bottom 10px
 
 .placeholderStorage
+  // fill the panel so the absolutely positioned buttons sit at its bottom, as on the other tabs;
+  // flow-root keeps the message's top margin inside the tab
+  display flow-root
+  box-sizing border-box
+  height 100%
   .placeholder-storage-message
     margin 20px 0
     font-size 14px
