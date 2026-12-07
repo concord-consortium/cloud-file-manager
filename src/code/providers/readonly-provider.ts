@@ -57,6 +57,8 @@ class ReadOnlyProvider extends ProviderInterface {
         callback(null, metadata.content)
 
       } else if (metadata.url != null) {
+        const loadError = (key: string, vars: Record<string, string> = {}) =>
+          tr(key, { filename: metadata.name, ...vars })
         // jsonp: false on every load here: otherwise jQuery loads a link ending in `=?` (or with `=?&`) or containing `??` as a script
         $.ajax({
           dataType: 'json',
@@ -65,7 +67,18 @@ class ReadOnlyProvider extends ProviderInterface {
           success(data) {
             return callback(null, cloudContentFactory.createEnvelopedCloudContent(data))
           },
-          error() { return callback(`Unable to load '${metadata.name}'`) }
+          error(jqXHR, textStatus) {
+            if (textStatus === "parsererror") {
+              return callback(loadError("~READ_ONLY.LOAD_PARSE_ERROR"))
+            }
+            // status 0 means no HTTP response: a network failure, timeout or abort
+            if (!jqXHR.status) {
+              return callback(loadError("~READ_ONLY.LOAD_NETWORK_ERROR"))
+            }
+            return callback(jqXHR.status === 404
+                              ? loadError("~READ_ONLY.LOAD_404_ERROR")
+                              : loadError("~READ_ONLY.LOAD_HTTP_ERROR", { status: String(jqXHR.status) }))
+          }
         })
 
       } else if (metadata?.name != null) {
