@@ -85,3 +85,13 @@ describe('ReadOnlyProvider load from a url', () => {
     })
   })
 })
+
+describe('ReadOnlyProvider load by name', () => {
+  it('reports a name that matches no file as not found', async () => {
+    const callback = jest.fn()
+    const provider = new ReadOnlyProvider({ json: [{ name: 'Other', content: '{}' }] } as any, {} as CloudFileManagerClient)
+    provider.load(new CloudMetadata({ name: kName, type: CloudMetadata.File }), callback)
+    await new Promise(resolve => setTimeout(resolve))
+    expect(callback.mock.calls).toEqual([[tr('~READ_ONLY.LOAD_404_ERROR', { filename: kName })]])
+  })
+})

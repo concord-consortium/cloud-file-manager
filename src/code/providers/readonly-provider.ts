@@ -88,7 +88,7 @@ class ReadOnlyProvider extends ProviderInterface {
           if (file != null) {
             this.load(file, callback)          // call load again with found file, as it may be remote
           } else {
-            callback(`Unable to load '${metadata.name}'`)
+            callback(tr("~READ_ONLY.LOAD_404_ERROR", { filename: metadata.name }))
           }
         })
       }

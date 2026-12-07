@@ -173,7 +173,7 @@
 
   "~READ_ONLY.LOAD_404_ERROR": "Unable to load '%{filename}'.<br><br>The file was not found.",
   "~READ_ONLY.LOAD_HTTP_ERROR": "Unable to load '%{filename}' (HTTP error %{status}).",
-  "~READ_ONLY.LOAD_NETWORK_ERROR": "Unable to load '%{filename}'.<br><br>Please check your network connection and try again.",
+  "~READ_ONLY.LOAD_NETWORK_ERROR": "Unable to load '%{filename}'.<br><br>The file could not be reached. Please check your network connection. If the problem continues, the server may not allow access to the file.",
   "~READ_ONLY.LOAD_PARSE_ERROR": "Unable to load '%{filename}'.<br><br>The file could not be read as a document. The link may lead to a web page rather than to a document.",
 
   "~DOCSTORE.LOAD_403_ERROR": "You don't have permission to load %{filename}.<br><br>If you are using some else's shared document it may have been unshared.",
