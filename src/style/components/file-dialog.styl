@@ -140,7 +140,14 @@
         margin-bottom 10px
 
 .placeholderStorage
+  // fill the tab so its absolutely positioned buttons sit at the bottom; a long message scrolls above them
+  display flex
+  flex-direction column
+  box-sizing border-box
+  height 100%
   .placeholder-storage-message
+    min-height 0
+    overflow-y auto
     margin 20px 0
     font-size 14px
     line-height 1.5

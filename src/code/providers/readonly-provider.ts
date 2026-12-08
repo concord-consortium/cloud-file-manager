@@ -53,6 +53,8 @@ class ReadOnlyProvider extends ProviderInterface {
 
   load(metadata: CloudMetadata, callback: (err: string | null, content?: any) => void) {
     if (metadata && !isArray(metadata && (metadata.type === CloudMetadata.File))) {
+      const loadError = (key: string, vars: Record<string, string> = {}) =>
+        tr(key, { filename: metadata.name, ...vars })
       if (metadata.content != null) {
         callback(null, metadata.content)
 
@@ -65,7 +67,18 @@ class ReadOnlyProvider extends ProviderInterface {
           success(data) {
             return callback(null, cloudContentFactory.createEnvelopedCloudContent(data))
           },
-          error() { return callback(`Unable to load '${metadata.name}'`) }
+          error(jqXHR, textStatus) {
+            if (textStatus === "parsererror") {
+              return callback(loadError("~READ_ONLY.LOAD_PARSE_ERROR"))
+            }
+            // status 0 means no HTTP response: a network failure, timeout or abort
+            if (!jqXHR.status) {
+              return callback(loadError("~READ_ONLY.LOAD_NETWORK_ERROR"))
+            }
+            return callback(jqXHR.status === 404
+                              ? loadError("~READ_ONLY.LOAD_404_ERROR")
+                              : loadError("~READ_ONLY.LOAD_HTTP_ERROR", { status: String(jqXHR.status) }))
+          }
         })
 
       } else if (metadata?.name != null) {
@@ -75,7 +88,7 @@ class ReadOnlyProvider extends ProviderInterface {
           if (file != null) {
             this.load(file, callback)          // call load again with found file, as it may be remote
           } else {
-            callback(`Unable to load '${metadata.name}'`)
+            callback(loadError("~READ_ONLY.LOAD_404_ERROR"))
           }
         })
       }

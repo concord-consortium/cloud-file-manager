@@ -12,7 +12,7 @@ const kMarkup = '<img src=x onerror=alert(1)>'
 
 // Runs a client action whose document fails to load, then renders the alert it raised.
 const renderAlertFrom = async (providers: any[], action: (client: CloudFileManagerClient) => void) => {
-  const ajax = jest.spyOn($, 'ajax').mockImplementation((options: any) => options.error())
+  const ajax = jest.spyOn($, 'ajax').mockImplementation((options: any) => options.error({ status: 404 }, 'error', 'Not Found'))
   const client = new CloudFileManagerClient()
   client.setAppOptions({ providers })
   const alertDialog = jest.spyOn((client as any)._ui, 'alertDialog').mockImplementation(() => undefined)
@@ -32,7 +32,7 @@ describe('dialog messages that quote a document name or link', () => {
       json: [{ name: kMarkup, url: 'https://example.org/missing.json' }]
     }]
     const messageDiv = await renderAlertFrom(providers, client => client.openProviderFile('examples', kMarkup))
-    expect(messageDiv.textContent).toBe(`Unable to load '${kMarkup}'`)
+    expect(messageDiv.textContent).toBe(`Unable to load '${kMarkup}'.The file was not found.`)
     expect(document.querySelectorAll('img')).toHaveLength(0)
   })
 
