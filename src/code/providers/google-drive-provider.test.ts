@@ -466,4 +466,199 @@ describe('GoogleDriveProvider', () => {
       })
     })
   })
+
+  describe('loading the Google scripts', () => {
+    const g = global as any
+    const GIS_SRC = 'https://accounts.google.com/gsi/client'
+    const GAPI_SRC = 'https://apis.google.com/js/api.js'
+
+    let saved: { gis: Promise<unknown>, gapi: Promise<unknown>, api: Promise<unknown> }
+    let provider: GoogleDriveProvider
+    let initTokenClient: jest.Mock
+    let discoveryLoad: jest.Mock
+
+    // let pending promise callbacks run
+    const flush = () => new Promise(resolve => setTimeout(resolve, 0))
+
+    // the script element the provider added most recently for a URL
+    const lastScript = (src: string) => {
+      const scripts = Array.from(document.head.querySelectorAll(`script[src="${src}"]`)) as HTMLScriptElement[]
+      return scripts[scripts.length - 1]
+    }
+    const fireLoad = (src: string) => (lastScript(src).onload as any)()
+    const fireError = (src: string) => (lastScript(src).onerror as any)()
+
+    // what each Google script defines when it loads normally
+    const defineGoogle = () => {
+      g.google = { accounts: { oauth2: { initTokenClient } } }
+    }
+    const defineGapi = () => {
+      g.gapi = {
+        load: jest.fn((name: string, callback: () => void) => callback()),
+        client: { init: jest.fn(() => Promise.resolve()), load: discoveryLoad, setToken: jest.fn() }
+      }
+    }
+
+    const loadBoth = async () => {
+      defineGoogle()
+      defineGapi()
+      fireLoad(GIS_SRC)
+      fireLoad(GAPI_SRC)
+      await flush()
+    }
+
+    beforeEach(() => {
+      saved = {
+        gis: GoogleDriveProvider.gisLoadPromise,
+        gapi: GoogleDriveProvider.gapiLoadPromise,
+        api: GoogleDriveProvider.apiLoadPromise
+      }
+      GoogleDriveProvider.gisLoadPromise = null
+      GoogleDriveProvider.gapiLoadPromise = null
+      GoogleDriveProvider.apiLoadPromise = null
+      delete g.google
+      delete g.gapi
+      initTokenClient = jest.fn((config: any) => ({ config, requestAccessToken: jest.fn() }))
+      discoveryLoad = jest.fn(() => Promise.resolve())
+      provider = new GoogleDriveProvider({ clientId, apiKey, appId }, client)
+    })
+
+    afterEach(() => {
+      GoogleDriveProvider.gisLoadPromise = saved.gis
+      GoogleDriveProvider.gapiLoadPromise = saved.gapi
+      GoogleDriveProvider.apiLoadPromise = saved.api
+      delete g.google
+      delete g.gapi
+    })
+
+    it('is loaded once both scripts have set up', async () => {
+      await loadBoth()
+
+      expect(provider.apiLoadState).toBe('loaded')
+      expect(initTokenClient).toHaveBeenCalled()
+    })
+
+    it("waits for the Drive and OAuth2 API descriptions before it's loaded", async () => {
+      const finishDiscovery: Array<() => void> = []
+      discoveryLoad.mockImplementation(() => new Promise<void>(resolve => { finishDiscovery.push(resolve) }))
+      await loadBoth()
+      expect(finishDiscovery).toHaveLength(2)
+      finishDiscovery[0]()
+      await flush()
+      expect(provider.apiLoadState).toBe('not-loaded')
+
+      finishDiscovery[1]()
+      await flush()
+      expect(provider.apiLoadState).toBe('loaded')
+    })
+
+    it("fails without throwing when the sign-in script loads but doesn't set up google.accounts", async () => {
+      g.google = {}
+      expect(() => fireLoad(GIS_SRC)).not.toThrow()
+      await flush()
+
+      expect(provider.apiLoadState).toBe('errored')
+    })
+
+    it('fails without throwing when setting up the sign-in client throws', async () => {
+      initTokenClient.mockImplementation(() => { throw new Error('initTokenClient failed') })
+      defineGoogle()
+      expect(() => fireLoad(GIS_SRC)).not.toThrow()
+      await flush()
+
+      expect(provider.apiLoadState).toBe('errored')
+    })
+
+    it('fails when the sign-in script fails to load', async () => {
+      fireError(GIS_SRC)
+      await flush()
+
+      expect(provider.apiLoadState).toBe('errored')
+    })
+
+    it("fails without throwing when the API script loads but doesn't define gapi.load", async () => {
+      g.gapi = {}
+      expect(() => fireLoad(GAPI_SRC)).not.toThrow()
+      await flush()
+
+      expect(provider.apiLoadState).toBe('errored')
+    })
+
+    it('fails when the API script fails to load', async () => {
+      fireError(GAPI_SRC)
+      await flush()
+
+      expect(provider.apiLoadState).toBe('errored')
+    })
+
+    it("fails when an API description doesn't load", async () => {
+      discoveryLoad.mockImplementation(() => Promise.reject(new Error('API discovery response missing required fields.')))
+      await loadBoth()
+
+      expect(provider.apiLoadState).toBe('errored')
+    })
+
+    it('reports not signed in when the sign-in popup is closed or blocked', async () => {
+      await loadBoth()
+      const authCallback = jest.fn()
+      provider.authorize(authCallback)
+      await flush()
+
+      initTokenClient.mock.calls[0][0].error_callback({ type: 'popup_closed' })
+      expect(authCallback).toHaveBeenCalledWith(false)
+    })
+
+    describe('when the scripts fail to load', () => {
+      beforeEach(async () => {
+        fireError(GIS_SRC)
+        await flush()
+      })
+
+      it('reports not signed in', async () => {
+        const authCallback = jest.fn()
+        provider.authorized(authCallback)
+        await flush()
+
+        expect(authCallback).toHaveBeenCalledWith(false)
+      })
+
+      it('reports an error when loading a file', async () => {
+        const callback = jest.fn()
+        provider.load(new CloudMetadata({ type: CloudMetadata.File, provider, providerData: { id: 'file-id' } }), callback)
+        await flush()
+
+        expect(callback).toHaveBeenCalledWith(expect.any(String))
+      })
+
+      it('reports an error when saving a file', async () => {
+        const callback = jest.fn()
+        provider.save('content', new CloudMetadata({ type: CloudMetadata.File, provider, name: 'doc.json' }), callback)
+        await flush()
+
+        expect(callback).toHaveBeenCalledWith(expect.any(String))
+      })
+
+      it('reports an error when removing or renaming a file', async () => {
+        const metadata = new CloudMetadata({ type: CloudMetadata.File, provider, providerData: { id: 'file-id' } })
+        const removeCallback = jest.fn()
+        const renameCallback = jest.fn()
+        provider.remove(metadata, removeCallback)
+        provider.rename(metadata, 'new name', renameCallback)
+        await flush()
+
+        expect(removeCallback).toHaveBeenCalledWith(expect.any(String))
+        expect(renameCallback).toHaveBeenCalledWith(expect.any(String))
+      })
+    })
+
+    it('shows the connection error in the sign-in panel when loading fails after the panel opens', async () => {
+      render(provider.renderAuthorizationDialog() as any)
+      expect(screen.getByTestId('cfm-google-drive-auth-connecting')).toBeInTheDocument()
+
+      fireError(GAPI_SRC)
+      await flush()
+
+      expect(screen.getByTestId('cfm-google-drive-auth-error')).toBeInTheDocument()
+    })
+  })
 })
