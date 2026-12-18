@@ -434,7 +434,6 @@ const GoogleDriveAuthorizationDialog = createReactClassFactory({
   // unmounted components, which doesn't work and triggers a React warning.
 
   UNSAFE_componentWillMount() {
-    // update once loading finishes, whether or not it succeeded
     const updateLoadState = () => {
       if (this._isMounted) {
         return this.setState({ apiLoadState: this.props.provider.apiLoadState })
@@ -596,6 +595,10 @@ class GoogleDriveProvider extends ProviderInterface {
         return authCallback(true)
       } else {
         if (options?.forceAuthorization) {
+          // Signing in can't succeed, so say why rather than asking.
+          if (this.apiLoadState === ELoadState.errored) {
+            return this.showConnectionError()
+          }
           return this.client.confirmDialog({
             className: 'login-to-google-confirm-dialog',
             title: tr('~PROVIDER.GOOGLE_DRIVE'),
@@ -621,8 +624,9 @@ class GoogleDriveProvider extends ProviderInterface {
   }
 
   doAuthorize(immediate: boolean) {
-    // A failed load is reported to this call's caller; a later call may replace this.authCallback.
-    const authCallback = this.authCallback
+    // A failed load is reported to this call's caller (a later call may replace this.authCallback),
+    // unless the user asked to sign in, who is shown the error instead.
+    const callerAuthCallback = this.authCallback
     return this.waitForAPILoad().then(() => {
 
       this.tokenClient.callback = (tokenResponse: any) => {
@@ -663,10 +667,18 @@ class GoogleDriveProvider extends ProviderInterface {
         this.tokenClient.requestAccessToken({ prompt: this.promptForConsent ? 'consent' : '' })
       }
     }, () => {
-      if (typeof authCallback === 'function') {
-        authCallback(false)
+      if (!immediate) {
+        // the user asked to sign in, so say why it can't happen
+        this.showConnectionError()
+      } else if (typeof callerAuthCallback === 'function') {
+        callerAuthCallback(false)
       }
     })
+  }
+
+  // Google Drive is unavailable for the rest of the page's life, so the caller isn't told to retry.
+  private showConnectionError() {
+    this.client.alert(tr("~GOOGLE_DRIVE.ERROR_CONNECTING_MESSAGE"), () => this.client.ready())
   }
 
   // Sign-in failed (e.g. the user denied access or closed the popup); the waiting caller decides what to show.
@@ -808,13 +820,12 @@ class GoogleDriveProvider extends ProviderInterface {
     return true
   }
 
+  // Google's scripts can load without setting themselves up (e.g. in Facebook's in-app browser) or be blocked;
+  // both reject the load promise.
   waitForAPILoad() {
     return GoogleDriveProvider.apiLoadPromise || (GoogleDriveProvider.apiLoadPromise = Promise.all([this.waitForGISLoad(), this.waitForGAPILoad()]))
   }
 
-  // Google's scripts can load without setting themselves up (e.g. in Facebook's in-app browser) or fail
-  // to load at all (e.g. when blocked). Either way the load promise rejects, rather than throwing from a
-  // script event and leaving every caller waiting.
   private waitForGAPILoad() {
     return GoogleDriveProvider.gapiLoadPromise || (GoogleDriveProvider.gapiLoadPromise = new Promise<void>((resolve, reject) => {
       // run a script or loader callback, turning a throw into a rejection

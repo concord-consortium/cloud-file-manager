@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react"
 import { createCFMTestClient } from "../../test/test-utils"
 import GoogleDriveProvider from "./google-drive-provider"
 import { CloudMetadata } from "./provider-interface"
+import tr from "../utils/translate"
 
 describe('GoogleDriveProvider', () => {
 
@@ -10,6 +11,10 @@ describe('GoogleDriveProvider', () => {
   const appId = 'mockAppId'
 
   const client = createCFMTestClient()
+  const g = global as any
+
+  // let pending promise callbacks run
+  const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 
   it('should throw exception without credentials', () => {
     expect(() => new GoogleDriveProvider({} as any, client)).toThrow()
@@ -29,7 +34,6 @@ describe('GoogleDriveProvider', () => {
   })
 
   describe('authorization', () => {
-    const g = global as any
     const token = { access_token: 'mock-access-token' }
     const gapiToken = { access_token: 'gapi-access-token' }
 
@@ -37,9 +41,6 @@ describe('GoogleDriveProvider', () => {
     let provider: GoogleDriveProvider
     let userinfoGet: jest.Mock
     let confirmDialog: jest.SpyInstance
-
-    // let pending promise callbacks run
-    const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 
     // Simulate Google Identity Services delivering a token response to the provider.
     const receiveToken = async (tokenResponse: any = token) => {
@@ -468,7 +469,6 @@ describe('GoogleDriveProvider', () => {
   })
 
   describe('loading the Google scripts', () => {
-    const g = global as any
     const GIS_SRC = 'https://accounts.google.com/gsi/client'
     const GAPI_SRC = 'https://apis.google.com/js/api.js'
 
@@ -476,9 +476,6 @@ describe('GoogleDriveProvider', () => {
     let provider: GoogleDriveProvider
     let initTokenClient: jest.Mock
     let discoveryLoad: jest.Mock
-
-    // let pending promise callbacks run
-    const flush = () => new Promise(resolve => setTimeout(resolve, 0))
 
     // the script element the provider added most recently for a URL
     const lastScript = (src: string) => {
@@ -494,8 +491,7 @@ describe('GoogleDriveProvider', () => {
     }
     const defineGapi = () => {
       g.gapi = {
-        // gapi.load takes either a callback or a settings object holding one
-        load: jest.fn((name: string, config: any) => typeof config === 'function' ? config() : config.callback()),
+        load: jest.fn((name: string, config: any) => config.callback()),
         client: { init: jest.fn(() => Promise.resolve()), load: discoveryLoad, setToken: jest.fn() }
       }
     }
@@ -611,6 +607,22 @@ describe('GoogleDriveProvider', () => {
       expect(g.gapi.load.mock.calls[0][1].timeout).toBeGreaterThan(0)
     })
 
+    it('fails without throwing when setting up an API module throws', async () => {
+      defineGapi()
+      // setting up the client module throws, because gapi.client is missing
+      delete g.gapi.client
+      // Google calls each module's callback later, outside the script's load handler.
+      const thrown: unknown[] = []
+      g.gapi.load = jest.fn((name: string, config: any) => setTimeout(() => {
+        try { config.callback() } catch (e) { thrown.push(e) }
+      }))
+      fireLoad(GAPI_SRC)
+      for (let i = 0; i < 3; i++) await flush()
+
+      expect(thrown).toEqual([])
+      expect(provider.apiLoadState).toBe('errored')
+    })
+
     it('fails when the API script fails to load', async () => {
       fireError(GAPI_SRC)
       await flush()
@@ -633,6 +645,53 @@ describe('GoogleDriveProvider', () => {
 
       initTokenClient.mock.calls[0][0].error_callback({ type: 'popup_closed' })
       expect(authCallback).toHaveBeenCalledWith(false)
+    })
+
+    // e.g. opening a Drive document from a link, which can't succeed once loading fails
+    describe('when sign-in is required but loading fails', () => {
+      let alert: jest.SpyInstance
+      let confirmDialog: jest.SpyInstance
+      let ready: jest.SpyInstance
+
+      beforeEach(() => {
+        alert = jest.spyOn(client, 'alert').mockImplementation(() => undefined)
+        confirmDialog = jest.spyOn(client, 'confirmDialog').mockImplementation(() => undefined)
+        ready = jest.spyOn(client, 'ready').mockImplementation(() => undefined)
+      })
+
+      afterEach(() => {
+        alert.mockRestore()
+        confirmDialog.mockRestore()
+        ready.mockRestore()
+      })
+
+      // the user closes the alert, which then reports that the client is ready
+      const closeAlert = () => alert.mock.calls[0][1]()
+
+      it('shows the connection error instead of asking the user to sign in', async () => {
+        fireError(GIS_SRC)
+        await flush()
+        const authCallback = jest.fn()
+        provider.authorized(authCallback, { forceAuthorization: true })
+
+        expect(confirmDialog).not.toHaveBeenCalled()
+        expect(alert).toHaveBeenCalledWith(tr('~GOOGLE_DRIVE.ERROR_CONNECTING_MESSAGE'), expect.any(Function))
+        closeAlert()
+        expect(ready).toHaveBeenCalled()
+        expect(authCallback).not.toHaveBeenCalled()
+      })
+
+      it('shows the connection error when loading fails after the user asks to sign in', async () => {
+        const authCallback = jest.fn()
+        provider.authorize(authCallback)
+        fireError(GIS_SRC)
+        await flush()
+
+        expect(alert).toHaveBeenCalledWith(tr('~GOOGLE_DRIVE.ERROR_CONNECTING_MESSAGE'), expect.any(Function))
+        closeAlert()
+        expect(ready).toHaveBeenCalled()
+        expect(authCallback).not.toHaveBeenCalled()
+      })
     })
 
     it('reports a failed load once to each caller that was waiting for it', async () => {
