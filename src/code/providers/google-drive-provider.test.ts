@@ -494,7 +494,8 @@ describe('GoogleDriveProvider', () => {
     }
     const defineGapi = () => {
       g.gapi = {
-        load: jest.fn((name: string, callback: () => void) => callback()),
+        // gapi.load takes either a callback or a settings object holding one
+        load: jest.fn((name: string, config: any) => typeof config === 'function' ? config() : config.callback()),
         client: { init: jest.fn(() => Promise.resolve()), load: discoveryLoad, setToken: jest.fn() }
       }
     }
@@ -584,6 +585,32 @@ describe('GoogleDriveProvider', () => {
       expect(provider.apiLoadState).toBe('errored')
     })
 
+    // gapi.load given a module that fails to load: with a settings object, Google calls the named
+    // handler; with a bare callback, Google has nowhere to report the failure and calls nothing.
+    const failModuleLoad = (handler: 'onerror' | 'ontimeout') => {
+      defineGapi()
+      g.gapi.load = jest.fn((name: string, config: any) => {
+        if (typeof config === 'object') config[handler]()
+      })
+    }
+
+    it("fails when a Google API module doesn't load", async () => {
+      failModuleLoad('onerror')
+      fireLoad(GAPI_SRC)
+      await flush()
+
+      expect(provider.apiLoadState).toBe('errored')
+    })
+
+    it('fails when a Google API module takes too long to load', async () => {
+      failModuleLoad('ontimeout')
+      fireLoad(GAPI_SRC)
+      await flush()
+
+      expect(provider.apiLoadState).toBe('errored')
+      expect(g.gapi.load.mock.calls[0][1].timeout).toBeGreaterThan(0)
+    })
+
     it('fails when the API script fails to load', async () => {
       fireError(GAPI_SRC)
       await flush()
@@ -606,6 +633,18 @@ describe('GoogleDriveProvider', () => {
 
       initTokenClient.mock.calls[0][0].error_callback({ type: 'popup_closed' })
       expect(authCallback).toHaveBeenCalledWith(false)
+    })
+
+    it('reports a failed load once to each caller that was waiting for it', async () => {
+      const first = jest.fn()
+      const second = jest.fn()
+      provider.authorized(first)
+      provider.authorized(second)
+      fireError(GIS_SRC)
+      await flush()
+
+      expect(first.mock.calls).toEqual([[false]])
+      expect(second.mock.calls).toEqual([[false]])
     })
 
     describe('when the scripts fail to load', () => {

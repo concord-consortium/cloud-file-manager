@@ -508,6 +508,8 @@ class GoogleDriveProvider extends ProviderInterface {
   static SHOW_POPUP = false
   // how long sign-in waits for the user's name before reporting success without it
   static USER_NAME_WAIT_MS = 3000
+  // how long Google's API modules may take to load before Drive is reported unavailable
+  static MODULE_LOAD_TIMEOUT_MS = 30000
   static gisLoadPromise: Promise<unknown> = null
   static gapiLoadPromise: Promise<unknown> = null
   static apiLoadPromise: Promise<unknown> = null
@@ -619,6 +621,8 @@ class GoogleDriveProvider extends ProviderInterface {
   }
 
   doAuthorize(immediate: boolean) {
+    // A failed load is reported to this call's caller; a later call may replace this.authCallback.
+    const authCallback = this.authCallback
     return this.waitForAPILoad().then(() => {
 
       this.tokenClient.callback = (tokenResponse: any) => {
@@ -658,11 +662,14 @@ class GoogleDriveProvider extends ProviderInterface {
       if (!immediate) {
         this.tokenClient.requestAccessToken({ prompt: this.promptForConsent ? 'consent' : '' })
       }
-    }, () => this.reportNotSignedIn())
+    }, () => {
+      if (typeof authCallback === 'function') {
+        authCallback(false)
+      }
+    })
   }
 
-  // Sign-in failed (e.g. the user denied access, closed the popup, or Google didn't load);
-  // the waiting caller decides what to show.
+  // Sign-in failed (e.g. the user denied access or closed the popup); the waiting caller decides what to show.
   private reportNotSignedIn() {
     if (typeof this.authCallback === 'function') {
       this.authCallback(false)
@@ -820,8 +827,15 @@ class GoogleDriveProvider extends ProviderInterface {
         if (typeof window.gapi?.load !== 'function') {
           throw new Error("Google API script loaded without gapi.load")
         }
-        gapi.load("client", guard(() => {
-          gapi.load('client:picker', guard(() => {
+        // gapi.load fetches each module separately, and reports a failed or slow fetch only to these handlers.
+        const loadModule = (name: string, callback: () => void) => gapi.load(name, {
+          callback: guard(callback),
+          onerror: () => reject(new Error(`Google API module ${name} failed to load`)),
+          timeout: GoogleDriveProvider.MODULE_LOAD_TIMEOUT_MS,
+          ontimeout: () => reject(new Error(`Google API module ${name} timed out`))
+        })
+        loadModule("client", () => {
+          loadModule('client:picker', () => {
             gapi.client.init({})
               .then(() => Promise.all([
                 gapi.client.load("https://www.googleapis.com/discovery/v1/apis/drive/v3/rest"),
@@ -829,8 +843,8 @@ class GoogleDriveProvider extends ProviderInterface {
               ]))
               .then(() => resolve())
               .catch(reject)  // eslint-disable-line @typescript-eslint/dot-notation
-          }))
-        }))
+          })
+        })
       })
       script.onerror = () => reject(new Error("Google API script failed to load"))
       document.head.appendChild(script)
