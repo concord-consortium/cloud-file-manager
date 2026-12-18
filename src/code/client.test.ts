@@ -415,7 +415,7 @@ describe("CloudFileManagerClient", () => {
       expect(provider.openSaved).toHaveBeenCalledTimes(authorized ? 1 : 0)
     })
 
-    // so a retried save that fails for another reason doesn't stop autosave for good
+    // so a retried save that fails for another reason doesn't leave autosave off
     it("resumes autosave once the user signs in to save", () => {
       const metadata = new CloudMetadata({ type: CloudMetadata.File, provider: mockProvider(true) })
       metadata.autoSaveDisabled = true

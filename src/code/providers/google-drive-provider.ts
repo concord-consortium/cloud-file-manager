@@ -745,10 +745,11 @@ class GoogleDriveProvider extends ProviderInterface {
       if (!this.hasUsableToken()) {
         return signInThenLoad()
       }
-      // Google can reject a token before it expires (e.g. revoked, or a wrong clock). Then sign in again, once.
+      // Google can reject a token before it expires (e.g. revoked, or the clock jumped back). Then sign in again, once.
       return this.loadFile(metadata, callback, (rejectedToken: any) => {
         if (this.authToken !== rejectedToken) {
-          // another load has replaced or cleared the token since this request was sent
+          // A sign-in or another load replaced or cleared the token since this request was sent. Retry directly
+          // when a token is usable, since authorized() would keep this load's callback for later sign-ins.
           return this.hasUsableToken() ? this.loadFile(metadata, callback) : signInThenLoad()
         }
         this.authToken = null
@@ -918,7 +919,7 @@ class GoogleDriveProvider extends ProviderInterface {
   // onUnauthorized, if given, handles Google rejecting the token, instead of reporting an error
   private loadFile(metadata: CloudMetadata, callback: ProviderLoadCallback,
                    onUnauthorized?: (rejectedToken: any) => void) {
-    // another load may replace or clear this.authToken before this one finishes
+    // a sign-in or another load may replace or clear this.authToken before this request finishes
     const token = this.authToken
     const fileId = metadata.providerData.shortcutDetails?.targetId || metadata.providerData.id
     const params: any = {
@@ -960,6 +961,9 @@ class GoogleDriveProvider extends ProviderInterface {
       xhr.open('GET', `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`)
       xhr.setRequestHeader("Authorization", `Bearer ${token.access_token}`)
       xhr.onload = () => {
+        if (xhr.status === 401 && onUnauthorized) {
+          return onUnauthorized(token)
+        }
         switch (xhr.status) {
           case 200:
             callback(null, cloudContentFactory.createEnvelopedCloudContent(xhr.responseText))

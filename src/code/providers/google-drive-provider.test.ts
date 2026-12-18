@@ -70,22 +70,25 @@ describe('GoogleDriveProvider', () => {
       return savedIntersectionObserver
     }
 
-    // Mock the file download, which succeeds as soon as it is sent. Returns the XMLHttpRequest to restore.
+    // Mock the file download, which answers as soon as it is sent: with the next of downloadStatuses,
+    // or 200 once they run out. Returns the XMLHttpRequest to restore.
     const xhrSetRequestHeader = jest.fn()
     const xhrSend = jest.fn()
+    let downloadStatuses: number[] = []
     const installXHRMock = () => {
       const savedXHR = g.XMLHttpRequest
       g.XMLHttpRequest = jest.fn(() => {
         const xhr: any = { open: jest.fn(), setRequestHeader: xhrSetRequestHeader }
         xhr.send = (...args: any[]) => {
           xhrSend(...args)
-          Object.assign(xhr, { status: 200, responseText: '{}' })
+          Object.assign(xhr, { status: downloadStatuses.shift() ?? 200, responseText: '{}' })
           xhr.onload()
         }
         return xhr
       })
       xhrSend.mockClear()
       xhrSetRequestHeader.mockClear()
+      downloadStatuses = []
       return savedXHR
     }
 
@@ -234,7 +237,7 @@ describe('GoogleDriveProvider', () => {
       expect(provider.authorized(undefined)).toBe(false)
     })
 
-    // The prompt can appear mid-session (e.g. once the sign-in expires), so it says why it appeared.
+    // The prompt can appear mid-session (e.g. once the sign-in expires), so it says what signing in is for.
     it('explains why it asks the user to sign in', () => {
       provider.authorized(jest.fn(), { forceAuthorization: true })
 
@@ -366,13 +369,13 @@ describe('GoogleDriveProvider', () => {
       })
     })
 
-    // e.g. a token revoked early, or a clock so wrong that the token looks unexpired
+    // e.g. a token revoked early, or a clock that jumped back
     describe('loading a file when Google rejects the token', () => {
       const unauthorized = { error: { code: 401, message: 'Request had invalid authentication credentials.' } }
       const file = { id: 'file-id', name: 'doc.json', mimeType: 'application/json', capabilities: { canEdit: true } }
       let savedXHR: typeof XMLHttpRequest
 
-      // Drive answers files.get with each response in turn.
+      // Drive answers files.get with each response in turn, repeating the last one.
       const driveResponds = (...responses: any[]) => {
         g.gapi.client.drive.files.get.mockImplementation(() => ({
           execute: (cb: (result: any) => void) => cb(responses.length > 1 ? responses.shift() : responses[0])
@@ -401,6 +404,33 @@ describe('GoogleDriveProvider', () => {
         expect(xhrSetRequestHeader).toHaveBeenCalledWith('Authorization', `Bearer ${token.access_token}`)
         expect(callback).toHaveBeenCalledTimes(1)
         expect(callback.mock.calls[0][0]).toBeNull()
+      })
+
+      it('asks the user to sign in again when Google rejects the token for the download', async () => {
+        driveResponds(file)
+        downloadStatuses = [401]
+        const callback = jest.fn()
+        await provider.load(fileMetadata(), callback)
+        await flush()
+        expect(confirmDialog).toHaveBeenCalled()
+        expect(callback).not.toHaveBeenCalled()
+
+        await confirmSignIn()
+        expect(xhrSetRequestHeader).toHaveBeenLastCalledWith('Authorization', `Bearer ${token.access_token}`)
+        expect(callback).toHaveBeenCalledTimes(1)
+        expect(callback.mock.calls[0][0]).toBeNull()
+      })
+
+      it('reports other errors without asking the user to sign in', async () => {
+        driveResponds({ error: { code: 404, message: 'File not found: file-id.' } })
+        const callback = jest.fn()
+        await provider.load(fileMetadata(), callback)
+        await flush()
+
+        expect(confirmDialog).not.toHaveBeenCalled()
+        expect(provider.authToken).toEqual(expect.objectContaining({ access_token: 'rejected-access-token' }))
+        expect(callback).toHaveBeenCalledTimes(1)
+        expect(callback.mock.calls[0][0]).toEqual(expect.any(String))
       })
 
       it('reports an error, without asking again, when Google rejects the new token too', async () => {
@@ -453,7 +483,21 @@ describe('GoogleDriveProvider', () => {
           expect(second).toHaveBeenCalledWith(null, expect.anything())
         })
 
-        it("downloads with the token its request used when another load's token is rejected meanwhile", async () => {
+        it("asks the user to sign in, rather than sending a request without a token, when another load cleared it", async () => {
+          const [, second] = await startTwoLoads()
+          const [firstRequest, secondRequest] = pending.splice(0)
+          firstRequest(unauthorized)
+          await flush()
+          secondRequest(unauthorized)
+          await flush()
+          expect(pending).toHaveLength(0)
+
+          await confirmSignIn()
+          pending.splice(0).forEach(respond => respond(file))
+          expect(second).toHaveBeenCalledWith(null, expect.anything())
+        })
+
+        it("downloads with the token its request used when another load's 401 clears it meanwhile", async () => {
           const [, second] = await startTwoLoads()
           pending.shift()(unauthorized)
           await flush()
@@ -600,7 +644,7 @@ describe('GoogleDriveProvider', () => {
       let savedIntersectionObserver: any
 
       // sign in with a token that expires, then let the given time pass
-      const signInThenWait = async (ms: number) => {
+      const signInThenAdvanceClock = async (ms: number) => {
         provider.authorize(jest.fn())
         await receiveToken(expiringToken)
         now = signedInAt + ms
@@ -620,19 +664,19 @@ describe('GoogleDriveProvider', () => {
       })
 
       it('reports signed in while the token has time left', async () => {
-        await signInThenWait(30 * 60 * 1000)
+        await signInThenAdvanceClock(30 * 60 * 1000)
 
         expect(provider.authorized(undefined)).toBe(true)
       })
 
       it('reports signed out once the token is about to expire', async () => {
-        await signInThenWait(3600 * 1000 - 30 * 1000)
+        await signInThenAdvanceClock(3600 * 1000 - 30 * 1000)
 
         expect(provider.authorized(undefined)).toBe(false)
       })
 
       it('asks the user to sign in again before loading a file, then loads it with the new token', async () => {
-        await signInThenWait(2 * 3600 * 1000)
+        await signInThenAdvanceClock(2 * 3600 * 1000)
         const callback = jest.fn()
         await provider.load(fileMetadata(), callback)
         await flush()
@@ -646,7 +690,7 @@ describe('GoogleDriveProvider', () => {
       })
 
       it('asks the user to sign in again before opening a document from a link', async () => {
-        await signInThenWait(2 * 3600 * 1000)
+        await signInThenAdvanceClock(2 * 3600 * 1000)
         const authCallback = jest.fn()
         provider.authorized(authCallback, { forceAuthorization: true })
 
@@ -655,7 +699,7 @@ describe('GoogleDriveProvider', () => {
       })
 
       it('asks the user to sign in again before opening the picker', async () => {
-        await signInThenWait(2 * 3600 * 1000)
+        await signInThenAdvanceClock(2 * 3600 * 1000)
         renderOpenTab()
         fireEvent.click(screen.getByTestId('cfm-google-drive-open-panel-reopen-button'))
         expect(confirmDialog).toHaveBeenCalled()
@@ -667,7 +711,7 @@ describe('GoogleDriveProvider', () => {
 
       // Saving asks without a prompt, then shows its own prompt when told the user isn't signed in.
       it('tells a caller that asks without a prompt that the user is signed out', async () => {
-        await signInThenWait(2 * 3600 * 1000)
+        await signInThenAdvanceClock(2 * 3600 * 1000)
         const authCallback = jest.fn()
         provider.authorized(authCallback)
         await flush()
@@ -679,7 +723,7 @@ describe('GoogleDriveProvider', () => {
 
       // The Drive tab's sign-in button reports to the caller that last asked.
       it('reports a later sign-in to the caller that asked without a prompt', async () => {
-        await signInThenWait(2 * 3600 * 1000)
+        await signInThenAdvanceClock(2 * 3600 * 1000)
         const authCallback = jest.fn()
         provider.authorized(authCallback)
         await flush()
@@ -690,7 +734,7 @@ describe('GoogleDriveProvider', () => {
       })
 
       it("doesn't ask again until the new sign-in expires", async () => {
-        await signInThenWait(2 * 3600 * 1000)
+        await signInThenAdvanceClock(2 * 3600 * 1000)
         provider.authorized(jest.fn(), { forceAuthorization: true })
         lastConfirmDialog().callback()
         await flush()
