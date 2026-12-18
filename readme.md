@@ -191,7 +191,8 @@ export interface CFMImportDialogSettings {
 export interface CFMModalZIndexOptions {
   // ordinary dialogs, such as open, save, share and import (default 10)
   dialog?: number
-  // alerts, confirmations and the blocking modal (default 500); always kept above `dialog`
+  // alerts, confirmations and the blocking modal (default 500); always kept above `dialog`.
+  // The Google Drive provider also raises Google's file picker above this level.
   alert?: number
 }
 

@@ -1,5 +1,7 @@
+import { fireEvent, render, screen } from "@testing-library/react"
 import { createCFMTestClient } from "../../test/test-utils"
 import GoogleDriveProvider from "./google-drive-provider"
+import { CloudMetadata } from "./provider-interface"
 
 describe('GoogleDriveProvider', () => {
 
@@ -26,4 +28,373 @@ describe('GoogleDriveProvider', () => {
     expect(promise2).toBe(promise3)
   })
 
+  describe('authorization', () => {
+    const g = global as any
+    const token = { access_token: 'mock-access-token' }
+    const gapiToken = { access_token: 'gapi-access-token' }
+
+    let savedApiLoadPromise: Promise<unknown>
+    let provider: GoogleDriveProvider
+    let userinfoGet: jest.Mock
+    let confirmDialog: jest.SpyInstance
+
+    // let pending promise callbacks run
+    const flush = () => new Promise(resolve => setTimeout(resolve, 0))
+
+    // Simulate Google Identity Services delivering a token response to the provider.
+    const receiveToken = async (tokenResponse: any = token) => {
+      await flush()
+      provider.tokenClient.callback(tokenResponse)
+      await flush()
+    }
+
+    // Mock what the Google Drive tab needs to render and build a Picker, in which every
+    // builder and view method is a chainable no-op. Returns the IntersectionObserver to restore.
+    const installPickerMocks = () => {
+      const savedIntersectionObserver = g.IntersectionObserver
+      g.IntersectionObserver = jest.fn(() => ({ observe: jest.fn(), unobserve: jest.fn() }))
+      const chainable = () => {
+        const proxy: any = new Proxy({}, {
+          get: (target: any, prop) => target[prop] ?? (target[prop] = jest.fn(() => proxy))
+        })
+        return proxy
+      }
+      g.google.picker = {
+        DocsView: jest.fn(() => chainable()),
+        PickerBuilder: jest.fn(() => chainable()),
+        ViewId: { DOCS: 'docs' },
+        DocsViewMode: { LIST: 'list' }
+      }
+      provider.readableMimetypes = ['application/json']
+      return savedIntersectionObserver
+    }
+
+    const lastConfirmDialog = () => confirmDialog.mock.calls[confirmDialog.mock.calls.length - 1][0]
+
+    // Simulate the user clicking the sign-in button in the confirm dialog.
+    const confirmSignIn = async () => {
+      lastConfirmDialog().callback()
+      await flush()
+      expect(provider.tokenClient.requestAccessToken).toHaveBeenCalled()
+      await receiveToken()
+    }
+
+    // Simulate the user dismissing the confirm dialog (Escape, its close button, or a click outside).
+    const dismissSignIn = async () => {
+      lastConfirmDialog().rejectCallback?.()
+      await flush()
+    }
+
+    beforeEach(async () => {
+      // Treat the Google scripts as loaded, so no script elements are added.
+      savedApiLoadPromise = GoogleDriveProvider.apiLoadPromise
+      GoogleDriveProvider.apiLoadPromise = Promise.resolve()
+
+      userinfoGet = jest.fn(() => Promise.resolve({ result: { name: 'Test User' } }))
+      g.gapi = {
+        client: {
+          // gapi.client holds a token whether or not the provider has stored one, a state
+          // that production error reports suggest can occur.
+          getToken: jest.fn(() => gapiToken),
+          setToken: jest.fn(),
+          oauth2: { userinfo: { get: userinfoGet } },
+          drive: {
+            files: {
+              get: jest.fn(() => ({
+                execute: (cb: (file: any) => void) => cb({
+                  id: 'file-id', name: 'doc.json', mimeType: 'application/json', capabilities: { canEdit: true }
+                })
+              }))
+            }
+          }
+        }
+      }
+      g.google = { accounts: { oauth2: { hasGrantedAllScopes: jest.fn(() => true) } } }
+
+      confirmDialog = jest.spyOn(client, 'confirmDialog').mockImplementation(() => undefined)
+
+      provider = new GoogleDriveProvider({ clientId, apiKey, appId }, client)
+      provider.tokenClient = { requestAccessToken: jest.fn() }
+      // let the provider record that the API has loaded
+      await flush()
+    })
+
+    afterEach(() => {
+      GoogleDriveProvider.apiLoadPromise = savedApiLoadPromise
+      confirmDialog.mockRestore()
+      delete g.gapi
+      delete g.google
+    })
+
+    it('stores the token and the user, then reports success', async () => {
+      const authCallback = jest.fn()
+      provider.authorize(authCallback)
+      await receiveToken()
+
+      expect(provider.authToken).toBe(token)
+      expect(provider.user).toEqual({ name: 'Test User' })
+      expect(authCallback).toHaveBeenCalledWith(true)
+    })
+
+    it('reports not signed in when Google holds a token the provider has not stored', () => {
+      expect(provider.authToken).toBeNull()
+      expect(provider.authorized(undefined)).toBe(false)
+    })
+
+    it('stores the token before the user name arrives', async () => {
+      userinfoGet.mockReturnValue(new Promise(() => undefined))
+      provider.authorize(jest.fn())
+      await receiveToken()
+
+      expect(provider.authToken).toBe(token)
+      expect(provider.authorized(undefined)).toBe(true)
+    })
+
+    it('waits for the user name before reporting success', async () => {
+      let resolveUserinfo: (value: any) => void = () => undefined
+      userinfoGet.mockReturnValue(new Promise(resolve => { resolveUserinfo = resolve }))
+      const authCallback = jest.fn()
+      provider.authorize(authCallback)
+      await receiveToken()
+      expect(authCallback).not.toHaveBeenCalled()
+
+      resolveUserinfo({ result: { name: 'Test User' } })
+      await flush()
+      expect(authCallback).toHaveBeenCalledWith(true)
+    })
+
+    it('reports success to the caller that started sign-in, once, even if another caller asks meanwhile', async () => {
+      let resolveUserinfo: (value: any) => void = () => undefined
+      userinfoGet.mockReturnValue(new Promise(resolve => { resolveUserinfo = resolve }))
+      const signInCallback = jest.fn()
+      provider.authorize(signInCallback)
+      await receiveToken()
+
+      const laterCallback = jest.fn()
+      provider.authorized(laterCallback)
+      resolveUserinfo({ result: { name: 'Test User' } })
+      await flush()
+
+      expect(signInCallback).toHaveBeenCalledTimes(1)
+      expect(laterCallback).toHaveBeenCalledTimes(1)
+    })
+
+    it('reports success when the user name API has not loaded yet', async () => {
+      delete g.gapi.client.oauth2
+      const authCallback = jest.fn()
+      provider.authorize(authCallback)
+      await receiveToken()
+
+      expect(provider.authToken).toBe(token)
+      expect(authCallback).toHaveBeenCalledWith(true)
+    })
+
+    it('stays signed out when the token response is an error', async () => {
+      provider.authorize(jest.fn())
+      await receiveToken({ error: 'access_denied' })
+
+      expect(provider.authToken).toBeNull()
+      expect(provider.authorized(undefined)).toBe(false)
+    })
+
+    it('stays signed out when the user does not grant every scope', async () => {
+      g.google.accounts.oauth2.hasGrantedAllScopes.mockReturnValue(false)
+      provider.authorize(jest.fn())
+      await receiveToken()
+
+      expect(provider.authToken).toBeNull()
+      expect(provider.authorized(undefined)).toBe(false)
+    })
+
+    it('reports not signed in when the user dismisses the sign-in prompt', async () => {
+      const authCallback = jest.fn()
+      provider.authorized(authCallback, { forceAuthorization: true })
+      await dismissSignIn()
+
+      expect(authCallback).toHaveBeenCalledWith(false)
+    })
+
+    it('stores the token and reports success when fetching the user name fails', async () => {
+      userinfoGet.mockImplementation(() => Promise.reject(new Error('userinfo failed')))
+      const authCallback = jest.fn()
+      provider.authorize(authCallback)
+      await receiveToken()
+
+      expect(provider.authToken).toBe(token)
+      expect(provider.user).toBeNull()
+      expect(authCallback).toHaveBeenCalledWith(true)
+    })
+
+    describe('loading a file without a token', () => {
+      const xhrSetRequestHeader = jest.fn()
+      const xhrSend = jest.fn()
+      let savedXHR: typeof XMLHttpRequest
+
+      beforeEach(() => {
+        savedXHR = g.XMLHttpRequest
+        g.XMLHttpRequest = jest.fn(() => {
+          const xhr: any = { open: jest.fn(), setRequestHeader: xhrSetRequestHeader }
+          // the file download succeeds as soon as it is sent
+          xhr.send = (...args: any[]) => {
+            xhrSend(...args)
+            Object.assign(xhr, { status: 200, responseText: '{}' })
+            xhr.onload()
+          }
+          return xhr
+        })
+        xhrSend.mockClear()
+        xhrSetRequestHeader.mockClear()
+      })
+
+      afterEach(() => {
+        g.XMLHttpRequest = savedXHR
+      })
+
+      const fileMetadata = () => new CloudMetadata({
+        type: CloudMetadata.File, provider, providerData: { id: 'file-id' }
+      })
+
+      it('asks the user to sign in instead of throwing', async () => {
+        const callback = jest.fn()
+        await provider.load(fileMetadata(), callback)
+        await flush()
+
+        expect(confirmDialog).toHaveBeenCalled()
+        expect(xhrSend).not.toHaveBeenCalled()
+        expect(callback).not.toHaveBeenCalled()
+      })
+
+      it('loads the file once the user signs in', async () => {
+        const callback = jest.fn()
+        await provider.load(fileMetadata(), callback)
+        await flush()
+        await confirmSignIn()
+
+        expect(xhrSetRequestHeader).toHaveBeenCalledWith('Authorization', `Bearer ${token.access_token}`)
+        expect(xhrSend).toHaveBeenCalledTimes(1)
+        expect(callback).toHaveBeenCalledTimes(1)
+        expect(callback.mock.calls[0][0]).toBeNull()
+      })
+
+      it('reports an error when the user dismisses the sign-in prompt', async () => {
+        const callback = jest.fn()
+        await provider.load(fileMetadata(), callback)
+        await flush()
+        await dismissSignIn()
+
+        expect(xhrSend).not.toHaveBeenCalled()
+        expect(callback).toHaveBeenCalledTimes(1)
+        expect(callback.mock.calls[0][0]).toEqual(expect.any(String))
+      })
+    })
+
+    describe('the Google Picker stacking order', () => {
+      const pickerElements: HTMLElement[] = []
+      let savedAppOptions: any
+
+      beforeEach(() => {
+        savedAppOptions = client.appOptions
+      })
+
+      afterEach(() => {
+        client.appOptions = savedAppOptions
+        pickerElements.splice(0).forEach(el => el.remove())
+        document.getElementById('cfm-google-picker-z-index')?.remove()
+      })
+
+      // The app's options are known when the provider is created, before any Picker opens.
+      const createProvider = (modalZIndex?: { dialog?: number, alert?: number }) => {
+        client.appOptions = { ui: { modalZIndex } }
+        return new GoogleDriveProvider({ clientId, apiKey, appId }, client)
+      }
+
+      // Add an element the way the Picker does: a direct child of body with the
+      // "picker" class, gaining its identifying class later.
+      const addPickerElement = (className: string) => {
+        const el = document.createElement('div')
+        el.className = 'picker'
+        document.body.appendChild(el)
+        pickerElements.push(el)
+        el.classList.add(className)
+        return el
+      }
+
+      // the style rules that apply to the element
+      const rulesFor = (el: HTMLElement) => Array.from(document.styleSheets)
+        .flatMap(sheet => Array.from(sheet.cssRules) as CSSStyleRule[])
+        .filter(rule => el.matches(rule.selectorText))
+
+      const zIndexOf = (el: HTMLElement) => window.getComputedStyle(el).zIndex
+
+      it("raises the Picker above the app's alerts", () => {
+        createProvider({ dialog: 1450, alert: 1460 })
+        const backdrop = addPickerElement('picker-dialog-bg')
+        const dialog = addPickerElement('picker-dialog')
+
+        expect(zIndexOf(backdrop)).toBe('1470')
+        expect(zIndexOf(dialog)).toBe('1471')
+      })
+
+      it("marks its z-index rules important, so they override a z-index Google sets inline", () => {
+        // jsdom lets inline styles win regardless of priority, so check the priority itself.
+        createProvider({ dialog: 1450, alert: 1460 })
+        const elements = [addPickerElement('picker-dialog-bg'), addPickerElement('picker-dialog')]
+
+        elements.forEach(el => {
+          const zIndexRules = rulesFor(el).filter(rule => rule.style.getPropertyValue('z-index'))
+          expect(zIndexRules.length).toBeGreaterThan(0)
+          zIndexRules.forEach(rule => expect(rule.style.getPropertyPriority('z-index')).toBe('important'))
+        })
+      })
+
+      it("writes a single style element however many providers are created", () => {
+        createProvider({ dialog: 1450, alert: 1460 })
+        createProvider({ dialog: 1450, alert: 1460 })
+
+        expect(document.querySelectorAll('#cfm-google-picker-z-index')).toHaveLength(1)
+      })
+
+      it("keeps Google's stacking order when the app's alerts are already below it", () => {
+        createProvider()
+        const backdrop = addPickerElement('picker-dialog-bg')
+        const dialog = addPickerElement('picker-dialog')
+
+        expect(zIndexOf(backdrop)).toBe('1000')
+        expect(zIndexOf(dialog)).toBe('1001')
+      })
+    })
+
+    describe('the Google Drive tab without a token', () => {
+      let savedIntersectionObserver: any
+
+      beforeEach(() => {
+        savedIntersectionObserver = installPickerMocks()
+      })
+
+      afterEach(() => {
+        g.IntersectionObserver = savedIntersectionObserver
+      })
+
+      const renderOpenTab = () => render(provider.renderFileDialogTabView({
+        dialog: { action: 'openFile' }, provider, client: { state: {}, appOptions: {} },
+        onConfirm: jest.fn(), onCancel: jest.fn()
+      }) as any)
+
+      it('asks the user to sign in instead of opening the picker', () => {
+        renderOpenTab()
+        fireEvent.click(screen.getByTestId('cfm-google-drive-open-panel-reopen-button'))
+
+        expect(confirmDialog).toHaveBeenCalled()
+        expect(g.google.picker.PickerBuilder).not.toHaveBeenCalled()
+      })
+
+      it('opens the picker once the user signs in', async () => {
+        renderOpenTab()
+        fireEvent.click(screen.getByTestId('cfm-google-drive-open-panel-reopen-button'))
+        await confirmSignIn()
+
+        expect(g.google.picker.PickerBuilder).toHaveBeenCalled()
+      })
+    })
+  })
 })
