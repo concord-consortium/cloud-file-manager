@@ -416,6 +416,54 @@ describe('GoogleDriveProvider', () => {
         expect(callback.mock.calls[0][0]).toEqual(expect.any(String))
       })
 
+      describe('with two loads at once', () => {
+        // each files.get waits until the test answers it
+        let pending: Array<(result: any) => void>
+        beforeEach(() => {
+          pending = []
+          g.gapi.client.drive.files.get.mockImplementation(() => ({ execute: (cb: any) => pending.push(cb) }))
+        })
+
+        const startTwoLoads = async () => {
+          const callbacks = [jest.fn(), jest.fn()]
+          await provider.load(fileMetadata(), callbacks[0])
+          await provider.load(fileMetadata(), callbacks[1])
+          await flush()
+          return callbacks
+        }
+
+        it("keeps a token from a newer sign-in when an older request is rejected", async () => {
+          const [, second] = await startTwoLoads()
+          const [firstRequest, secondRequest] = pending.splice(0)
+          firstRequest(unauthorized)
+          await flush()
+          await confirmSignIn()
+          // the first load retries with the new token
+          pending.splice(0)[0](file)
+          confirmDialog.mockClear()
+
+          // the second load's request was sent with the old token
+          secondRequest(unauthorized)
+          await flush()
+          expect(provider.authToken).toBe(token)
+          expect(confirmDialog).not.toHaveBeenCalled()
+          // it retries with the new token
+          expect(pending).toHaveLength(1)
+          pending.splice(0)[0](file)
+          expect(second).toHaveBeenCalledWith(null, expect.anything())
+        })
+
+        it("downloads with the token its request used when another load's token is rejected meanwhile", async () => {
+          const [, second] = await startTwoLoads()
+          pending.shift()(unauthorized)
+          await flush()
+
+          expect(() => pending.shift()(file)).not.toThrow()
+          expect(xhrSetRequestHeader).toHaveBeenCalledWith('Authorization', 'Bearer rejected-access-token')
+          expect(second).toHaveBeenCalledTimes(1)
+        })
+      })
+
       it('reports an error when the user dismisses the sign-in prompt', async () => {
         driveResponds(unauthorized, file)
         const callback = jest.fn()

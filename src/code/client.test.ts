@@ -415,6 +415,18 @@ describe("CloudFileManagerClient", () => {
       expect(provider.openSaved).toHaveBeenCalledTimes(authorized ? 1 : 0)
     })
 
+    // so a retried save that fails for another reason doesn't stop autosave for good
+    it("resumes autosave once the user signs in to save", () => {
+      const metadata = new CloudMetadata({ type: CloudMetadata.File, provider: mockProvider(true) })
+      metadata.autoSaveDisabled = true
+      client.state.metadata = metadata
+      jest.spyOn(client, "saveFile").mockImplementation(() => undefined)
+
+      client.confirmAuthorizeAndSave("content")
+
+      expect(metadata.autoSaveDisabled).toBeFalsy()
+    })
+
     // Refusing in Google's popup ends the same way as declining the authorize prompt.
     it("disconnects the document when the user doesn't sign in to save", () => {
       const provider = mockProvider(false)

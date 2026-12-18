@@ -746,7 +746,11 @@ class GoogleDriveProvider extends ProviderInterface {
         return signInThenLoad()
       }
       // Google can reject a token before it expires (e.g. revoked, or a wrong clock). Then sign in again, once.
-      return this.loadFile(metadata, callback, () => {
+      return this.loadFile(metadata, callback, (rejectedToken: any) => {
+        if (this.authToken !== rejectedToken) {
+          // another load has replaced or cleared the token since this request was sent
+          return this.hasUsableToken() ? this.loadFile(metadata, callback) : signInThenLoad()
+        }
         this.authToken = null
         this.authTokenExpiresAt = null
         signInThenLoad()
@@ -912,7 +916,10 @@ class GoogleDriveProvider extends ProviderInterface {
   }
 
   // onUnauthorized, if given, handles Google rejecting the token, instead of reporting an error
-  private loadFile(metadata: CloudMetadata, callback: ProviderLoadCallback, onUnauthorized?: () => void) {
+  private loadFile(metadata: CloudMetadata, callback: ProviderLoadCallback,
+                   onUnauthorized?: (rejectedToken: any) => void) {
+    // another load may replace or clear this.authToken before this one finishes
+    const token = this.authToken
     const fileId = metadata.providerData.shortcutDetails?.targetId || metadata.providerData.id
     const params: any = {
       fileId,
@@ -926,7 +933,7 @@ class GoogleDriveProvider extends ProviderInterface {
     const request = gapi.client.drive.files.get(params)
     return request.execute((file: any) => {
       if (file?.error?.code === 401 && onUnauthorized) {
-        return onUnauthorized()
+        return onUnauthorized(token)
       }
       if (!file || file.error) {
         return callback(this.apiError(file, tr("~GOOGLE_DRIVE.UNABLE_TO_LOAD")))
@@ -951,7 +958,7 @@ class GoogleDriveProvider extends ProviderInterface {
       // v3 of the api removed the downloadUrl from the returned file data so we need to manually construct it
       const xhr = new XMLHttpRequest()
       xhr.open('GET', `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`)
-      xhr.setRequestHeader("Authorization", `Bearer ${this.authToken.access_token}`)
+      xhr.setRequestHeader("Authorization", `Bearer ${token.access_token}`)
       xhr.onload = () => {
         switch (xhr.status) {
           case 200:

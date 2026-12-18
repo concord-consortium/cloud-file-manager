@@ -675,6 +675,8 @@ class CloudFileManagerClient {
     return this.confirm(tr("~CONFIRM.AUTHORIZE_SAVE"), () => {
       return this.state.metadata.provider.authorize((authorized: boolean) => {
         if (!authorized) return rejectCallback()
+        // autosave was paused only while the user was asked to sign in
+        delete this.state.metadata.autoSaveDisabled
         return this.saveFile(stringContent, this.state.metadata, callback)
       })
     },
