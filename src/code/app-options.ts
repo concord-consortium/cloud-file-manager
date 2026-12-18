@@ -125,16 +125,19 @@ export interface CFMDocumentStoreProviderOptions extends CFMPatchProviderOptions
   deprecationPhase: number
 }
 
-export interface CFMLegacyGoogleDriveProviderOptions extends CFMBaseProviderOptions {
+export interface CFMGoogleDriveProviderOptions extends CFMBaseProviderOptions {
   clientId: string
   apiKey: string
+  appId: string
   scopes?: string[]
   disableSharedDrives?: boolean
 }
 
-export interface CFMGoogleDriveProviderOptions extends CFMLegacyGoogleDriveProviderOptions {
-  appId: string
-}
+/**
+ * @deprecated The legacy Google Drive provider has been removed. Use `CFMGoogleDriveProviderOptions`,
+ * which also requires `appId`. This alias will be removed in a future release.
+ */
+export type CFMLegacyGoogleDriveProviderOptions = Omit<CFMGoogleDriveProviderOptions, "appId">
 
 export interface CFMCustomClientProviderOptions extends CFMBaseProviderOptions {
   createProvider: (providerBase: any) => any
