@@ -670,12 +670,22 @@ class CloudFileManagerClient {
   }
 
   confirmAuthorizeAndSave(stringContent: any, callback?: OpenSaveCallback) {
+    // disable autosave while the confirmation dialog is showing
+    const { metadata } = this.state
+    if (metadata) {
+      metadata.autoSaveDisabled = true
+      this._setState({ metadata })
+    }
     let rejectCallback = () => {this.disconnectCurrentFile()}
     // trigger authorize() from confirmation dialog to avoid popup blockers
     return this.confirm(tr("~CONFIRM.AUTHORIZE_SAVE"), () => {
       return this.state.metadata.provider.authorize((authorized: boolean) => {
         if (!authorized) return rejectCallback()
-        return this.saveFile(stringContent, this.state.metadata, callback)
+        // resume autosave
+        const { metadata } = this.state
+        delete metadata.autoSaveDisabled
+        this._setState({ metadata })
+        return this.saveFile(stringContent, metadata, callback)
       })
     },
     rejectCallback,
@@ -726,8 +736,7 @@ class CloudFileManagerClient {
       let failures
       if (err) {
         if (statusCode === 401 || statusCode === 403 || statusCode === 404) {
-          // disable autosave while the confirmation dialog is showing
-          metadata.autoSaveDisabled = true
+          // confirmAuthorizeAndSave reads the metadata that failed from the state
           this._setState({ metadata, saving: null })
           return this.confirmAuthorizeAndSave(stringContent, callback)
         } else {

@@ -415,6 +415,18 @@ describe("CloudFileManagerClient", () => {
       expect(provider.openSaved).toHaveBeenCalledTimes(authorized ? 1 : 0)
     })
 
+    // so a retried save that fails for another reason doesn't leave autosave off
+    it("resumes autosave once the user signs in to save", () => {
+      const metadata = new CloudMetadata({ type: CloudMetadata.File, provider: mockProvider(true) })
+      metadata.autoSaveDisabled = true
+      client.state.metadata = metadata
+      jest.spyOn(client, "saveFile").mockImplementation(() => undefined)
+
+      client.confirmAuthorizeAndSave("content")
+
+      expect(metadata.autoSaveDisabled).toBeFalsy()
+    })
+
     // Refusing in Google's popup ends the same way as declining the authorize prompt.
     it("disconnects the document when the user doesn't sign in to save", () => {
       const provider = mockProvider(false)
@@ -435,6 +447,56 @@ describe("CloudFileManagerClient", () => {
 
       expect(window.location.hash).toBe("")
       expect(ready).toHaveBeenCalled()
+    })
+  })
+
+  describe("saving when the user is no longer signed in", () => {
+    // e.g. Google Drive after the user's sign-in expires
+    const signedOutProvider = () => ({
+      authorized: jest.fn((callback: (authorized: boolean) => void) => callback(false)),
+      isAuthorizationRequired: () => true,
+      can: () => true
+    }) as any
+
+    let client: CloudFileManagerClient
+    let confirm: jest.SpyInstance
+    beforeEach(() => {
+      client = new CloudFileManagerClient()
+      // the authorize prompt stays open
+      confirm = jest.spyOn(client, "confirm").mockImplementation(() => undefined)
+      client.state.metadata = new CloudMetadata({ type: CloudMetadata.File, provider: signedOutProvider() })
+      client.state.dirty = true
+    })
+
+    it("asks the user to sign in, and doesn't autosave while the prompt is open", () => {
+      expect(client.shouldAutoSave()).toBeTruthy()
+
+      client.saveContent("content")
+
+      expect(confirm).toHaveBeenCalledWith(expect.anything(), expect.any(Function), expect.any(Function),
+                                           "authorize-save")
+      expect(client.shouldAutoSave()).toBeFalsy()
+    })
+
+    it.each([401, 403, 404])("asks the user to sign in, and doesn't autosave while the prompt is open, " +
+                            "when a save fails with %d", (statusCode) => {
+      const provider = {
+        authorized: jest.fn((callback: (authorized: boolean) => void) => callback(true)),
+        isAuthorizationRequired: () => true,
+        can: () => true,
+        save: jest.fn((content: any, metadata: any, callback: any) => callback("error", statusCode))
+      } as any
+      client.appOptions = {}
+      client.state.metadata = new CloudMetadata({ type: CloudMetadata.File, provider })
+      expect(client.shouldAutoSave()).toBeTruthy()
+
+      client.saveContent("content")
+
+      expect(provider.save).toHaveBeenCalled()
+      expect(confirm).toHaveBeenCalledWith(expect.anything(), expect.any(Function), expect.any(Function),
+                                           "authorize-save")
+      expect(client.isSaveInProgress()).toBe(false)
+      expect(client.shouldAutoSave()).toBeFalsy()
     })
   })
 

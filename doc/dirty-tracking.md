@@ -18,6 +18,8 @@ When autosave is enabled by passing the `autoSaveInterval` configuration option,
 
 When the autosave loop sees the document is dirty, it will request the content from the client using the `getContent` event and then save the result.
 
+If saving needs the user to sign in (for example, once a Google Drive sign-in expires), autosave pauses while the CFM asks them. It resumes when they sign in or when a later save succeeds. If they decline, the CFM disconnects the document from its provider.
+
 ## Shared doc info
 The CFM normally includes the shared doc info in the original document that is being shared. This is so the author of the original document can update the shared document when they re-open the original document. 
 
