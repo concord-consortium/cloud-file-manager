@@ -170,7 +170,7 @@ const GoogleFileDialogTabView = createReactClassFactory({
 
   showPicker(mode: "file" | "folder") {
     const { provider } = this.props
-    if (!provider.authToken) {
+    if (!provider.hasUsableToken()) {
       // ask the user to sign in, then open the picker
       return provider.authorized((authorized: boolean) => authorized && this.showPicker(mode),
                                  { forceAuthorization: true })
@@ -509,6 +509,8 @@ class GoogleDriveProvider extends ProviderInterface {
   static USER_NAME_WAIT_MS = 3000
   // how long Google's API modules may take to load before Drive is reported unavailable
   static MODULE_LOAD_TIMEOUT_MS = 30000
+  // treat a token this close to expiring as expired, so a request doesn't start with a token that expires mid-flight
+  static TOKEN_EXPIRY_MARGIN_MS = 60000
   static gisLoadPromise: Promise<unknown> = null
   static gapiLoadPromise: Promise<unknown> = null
   static apiLoadPromise: Promise<unknown> = null
@@ -516,6 +518,8 @@ class GoogleDriveProvider extends ProviderInterface {
   apiKey: string
   authCallback: (authorized: boolean) => void
   authToken: any
+  // when authToken expires, in Date.now() terms; null if Google didn't say
+  authTokenExpiresAt: number | null = null
   tokenClient: any
   client: CloudFileManagerClient
   clientId: string
@@ -591,7 +595,7 @@ class GoogleDriveProvider extends ProviderInterface {
   authorized(authCallback: ((authorized: boolean) => void), options?: AuthorizedOptions) {
     if (!(authCallback == null)) { this.authCallback = authCallback }
     if (authCallback) {
-      if (this.authToken) {
+      if (this.hasUsableToken()) {
         return authCallback(true)
       } else {
         if (options?.forceAuthorization) {
@@ -602,10 +606,9 @@ class GoogleDriveProvider extends ProviderInterface {
           return this.client.confirmDialog({
             className: 'login-to-google-confirm-dialog',
             title: tr('~PROVIDER.GOOGLE_DRIVE'),
-            message: '',
+            message: tr('~GOOGLE_DRIVE.SIGN_IN_MESSAGE'),
             yesTitle: tr('~GOOGLE_DRIVE.LOGIN_BUTTON_LABEL'),
             hideNoButton: true,
-            hideTitleText: true,
             confirmKind: 'google-login',
             callback: () => {
               return this.doAuthorize(GoogleDriveProvider.SHOW_POPUP)
@@ -619,8 +622,16 @@ class GoogleDriveProvider extends ProviderInterface {
         }
       }
     } else {
-      return this.authToken !== null
+      return this.hasUsableToken()
     }
+  }
+
+  // Google's access tokens expire (after about an hour) and can't be renewed without the user, so an
+  // expired token counts as no token: callers then ask the user to sign in again.
+  hasUsableToken() {
+    if (!this.authToken) return false
+    return this.authTokenExpiresAt == null ||
+      Date.now() < this.authTokenExpiresAt - GoogleDriveProvider.TOKEN_EXPIRY_MARGIN_MS
   }
 
   doAuthorize(immediate: boolean) {
@@ -640,6 +651,8 @@ class GoogleDriveProvider extends ProviderInterface {
         if (hasGrantedAllScopes) {
           // Store the token right away, so the picker and loader can use it.
           this.authToken = tokenResponse
+          const expiresInSec = Number(tokenResponse.expires_in)
+          this.authTokenExpiresAt = expiresInSec > 0 ? Date.now() + expiresInSec * 1000 : null
           // Report to the caller waiting now, even if another caller is stored before the name arrives.
           const authCallback = this.authCallback
           let reported = false
@@ -665,6 +678,10 @@ class GoogleDriveProvider extends ProviderInterface {
 
       if (!immediate) {
         this.tokenClient.requestAccessToken({ prompt: this.promptForConsent ? 'consent' : '' })
+      } else if (typeof callerAuthCallback === 'function') {
+        // Getting a token takes a popup, which needs a click. Report that the user isn't signed in,
+        // so the caller can ask (e.g. saving prompts the user, then retries).
+        callerAuthCallback(false)
       }
     }, () => {
       if (!immediate) {
@@ -719,15 +736,21 @@ class GoogleDriveProvider extends ProviderInterface {
   }
 
   load(metadata: CloudMetadata, callback: ProviderLoadCallback) {
+    // ask the user to sign in, then load the file
+    const signInThenLoad = () => this.authorized((authorized: boolean) => authorized
+                                                    ? this.loadFile(metadata, callback)
+                                                    : callback(tr("~GOOGLE_DRIVE.UNABLE_TO_LOAD")),
+                                                  { forceAuthorization: true })
     return this.waitForAPILoad().then(() => {
-      if (!this.authToken) {
-        // ask the user to sign in, then load the file
-        return this.authorized((authorized: boolean) => authorized
-                                 ? this.loadFile(metadata, callback)
-                                 : callback(tr("~GOOGLE_DRIVE.UNABLE_TO_LOAD")),
-                               { forceAuthorization: true })
+      if (!this.hasUsableToken()) {
+        return signInThenLoad()
       }
-      return this.loadFile(metadata, callback)
+      // Google can reject a token before it expires (e.g. revoked, or a wrong clock). Then sign in again, once.
+      return this.loadFile(metadata, callback, () => {
+        this.authToken = null
+        this.authTokenExpiresAt = null
+        signInThenLoad()
+      })
     }, () => callback(tr("~GOOGLE_DRIVE.ERROR_CONNECTING_MESSAGE")))
   }
 
@@ -807,6 +830,7 @@ class GoogleDriveProvider extends ProviderInterface {
   logout() {
     this.user = null
     this.authToken = null
+    this.authTokenExpiresAt = null
     this.promptForConsent = true
     gapi.client.setToken(null)
     this.onAuthorizationChangeCallback?.(false)
@@ -887,7 +911,8 @@ class GoogleDriveProvider extends ProviderInterface {
     }))
   }
 
-  private loadFile(metadata: CloudMetadata, callback: ProviderLoadCallback) {
+  // onUnauthorized, if given, handles Google rejecting the token, instead of reporting an error
+  private loadFile(metadata: CloudMetadata, callback: ProviderLoadCallback, onUnauthorized?: () => void) {
     const fileId = metadata.providerData.shortcutDetails?.targetId || metadata.providerData.id
     const params: any = {
       fileId,
@@ -900,6 +925,9 @@ class GoogleDriveProvider extends ProviderInterface {
     }
     const request = gapi.client.drive.files.get(params)
     return request.execute((file: any) => {
+      if (file?.error?.code === 401 && onUnauthorized) {
+        return onUnauthorized()
+      }
       if (!file || file.error) {
         return callback(this.apiError(file, tr("~GOOGLE_DRIVE.UNABLE_TO_LOAD")))
       }

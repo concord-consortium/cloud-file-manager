@@ -696,6 +696,12 @@ class CloudFileManagerClient {
         if (isAuthorized || !provider.isAuthorizationRequired()) {
           return this.saveFile(stringContent, this.state.metadata, callback)
         } else {
+          // disable autosave while the confirmation dialog is showing
+          const { metadata } = this.state
+          if (metadata) {
+            metadata.autoSaveDisabled = true
+            this._setState({ metadata })
+          }
           return this.confirmAuthorizeAndSave(stringContent, callback)
         }
       })

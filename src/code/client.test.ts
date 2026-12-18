@@ -438,6 +438,35 @@ describe("CloudFileManagerClient", () => {
     })
   })
 
+  describe("saving when the user is no longer signed in", () => {
+    // e.g. Google Drive after the user's sign-in expires
+    const signedOutProvider = () => ({
+      authorized: jest.fn((callback: (authorized: boolean) => void) => callback(false)),
+      isAuthorizationRequired: () => true,
+      can: () => true
+    }) as any
+
+    let client: CloudFileManagerClient
+    let confirm: jest.SpyInstance
+    beforeEach(() => {
+      client = new CloudFileManagerClient()
+      // the authorize prompt stays open
+      confirm = jest.spyOn(client, "confirm").mockImplementation(() => undefined)
+      client.state.metadata = new CloudMetadata({ type: CloudMetadata.File, provider: signedOutProvider() })
+      client.state.dirty = true
+    })
+
+    it("asks the user to sign in, and doesn't autosave while the prompt is open", () => {
+      expect(client.shouldAutoSave()).toBeTruthy()
+
+      client.saveContent("content")
+
+      expect(confirm).toHaveBeenCalledWith(expect.anything(), expect.any(Function), expect.any(Function),
+                                           "authorize-save")
+      expect(client.shouldAutoSave()).toBeFalsy()
+    })
+  })
+
   describe("importDataDialog", () => {
     it("passes the import settings to the UI and the imported data to the callback", () => {
       const client = new CloudFileManagerClient()
