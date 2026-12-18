@@ -381,10 +381,18 @@ describe("CloudFileManagerClient", () => {
     }) as any
 
     let client: CloudFileManagerClient
+    let ready: jest.Mock
     beforeEach(() => {
       client = new CloudFileManagerClient()
       // the user accepts the authorize prompt
       jest.spyOn(client, "confirm").mockImplementation((message: any, callback: any) => callback())
+      ready = jest.fn()
+      client.listen(event => { if (event.type === "ready") ready() })
+      window.location.hash = "#file=googleDrive:file-id"
+    })
+
+    afterEach(() => {
+      window.location.hash = ""
     })
 
     it.each([true, false])("retries the save only if the user signs in (signed in: %s)", (authorized) => {
@@ -405,6 +413,28 @@ describe("CloudFileManagerClient", () => {
 
       expect(provider.authorize).toHaveBeenCalled()
       expect(provider.openSaved).toHaveBeenCalledTimes(authorized ? 1 : 0)
+    })
+
+    // Refusing in Google's popup ends the same way as declining the authorize prompt.
+    it("disconnects the document when the user doesn't sign in to save", () => {
+      const provider = mockProvider(false)
+      const metadata = new CloudMetadata({ type: CloudMetadata.File, provider })
+      client.state.metadata = metadata
+
+      client.confirmAuthorizeAndSave("content")
+
+      expect(metadata.provider).toBeNull()
+      expect(window.location.hash).toBe("")
+      expect(ready).toHaveBeenCalled()
+    })
+
+    it("stops opening, and reports ready, when the user doesn't sign in to open", () => {
+      const provider = mockProvider(false)
+
+      client.confirmAuthorizeAndOpen(provider, { id: "file-id" })
+
+      expect(window.location.hash).toBe("")
+      expect(ready).toHaveBeenCalled()
     })
   })
 

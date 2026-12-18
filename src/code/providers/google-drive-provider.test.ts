@@ -93,8 +93,7 @@ describe('GoogleDriveProvider', () => {
       userinfoGet = jest.fn(() => Promise.resolve({ result: { name: 'Test User' } }))
       g.gapi = {
         client: {
-          // gapi.client holds a token whether or not the provider has stored one, a state
-          // that production error reports suggest can occur.
+          // gapi.client holds a token whether or not the provider has stored one.
           getToken: jest.fn(() => gapiToken),
           setToken: jest.fn(),
           oauth2: { userinfo: { get: userinfoGet } },
@@ -423,13 +422,14 @@ describe('GoogleDriveProvider', () => {
         expect(zIndexOf(dialog)).toBe('1471')
       })
 
-      it("keeps Google's stacking order when the app's alerts are already below it", () => {
+      // so the Picker keeps whatever z-index Google gives it
+      it("leaves the Picker's z-index to Google when the app's alerts are already below it", () => {
         createProvider()
-        const backdrop = addPickerElement('picker-dialog-bg')
-        const dialog = addPickerElement('picker-dialog')
+        const elements = [addPickerElement('picker-dialog-bg'), addPickerElement('picker-dialog')]
 
-        expect(zIndexOf(backdrop)).toBe('1000')
-        expect(zIndexOf(dialog)).toBe('1001')
+        elements.forEach(el => {
+          expect(rulesFor(el).filter(rule => rule.style.getPropertyValue('z-index'))).toHaveLength(0)
+        })
       })
     })
 

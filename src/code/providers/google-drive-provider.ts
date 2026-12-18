@@ -114,13 +114,15 @@ const kGooglePickerZIndexStyleId = 'cfm-google-picker-z-index'
  */
 function raiseGooglePickerAbove(alertZIndex: number) {
   let style = document.getElementById(kGooglePickerZIndexStyleId)
+  // The rule is shared by every CFM client on the page, so keep the highest level any has asked for.
+  const backdropZIndex = Math.max(alertZIndex + 10, Number(style?.dataset.zIndex) || 0)
+  // Google's own z-index already keeps the Picker in front.
+  if (backdropZIndex <= kGooglePickerZIndex) return
   if (!style) {
     style = document.createElement('style')
     style.id = kGooglePickerZIndexStyleId
     document.head.appendChild(style)
   }
-  // The rule is shared by every CFM client on the page, so keep the highest level any has asked for.
-  const backdropZIndex = Math.max(kGooglePickerZIndex, alertZIndex + 10, Number(style.dataset.zIndex) || 0)
   style.dataset.zIndex = String(backdropZIndex)
   style.textContent =
     `body > .picker.picker-dialog-bg { z-index: ${backdropZIndex} !important; }\n` +
