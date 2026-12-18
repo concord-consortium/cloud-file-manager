@@ -373,6 +373,41 @@ describe("CloudFileManagerClient", () => {
     })
   })
 
+  describe("signing in again from the authorize prompt", () => {
+    // A provider whose sign-in reports the given result.
+    const mockProvider = (authorized: boolean) => ({
+      authorize: jest.fn((callback: (authorized: boolean) => void) => callback(authorized)),
+      openSaved: jest.fn()
+    }) as any
+
+    let client: CloudFileManagerClient
+    beforeEach(() => {
+      client = new CloudFileManagerClient()
+      // the user accepts the authorize prompt
+      jest.spyOn(client, "confirm").mockImplementation((message: any, callback: any) => callback())
+    })
+
+    it.each([true, false])("retries the save only if the user signs in (signed in: %s)", (authorized) => {
+      const provider = mockProvider(authorized)
+      client.state.metadata = new CloudMetadata({ type: CloudMetadata.File, provider })
+      const saveFile = jest.spyOn(client, "saveFile").mockImplementation(() => undefined)
+
+      client.confirmAuthorizeAndSave("content")
+
+      expect(provider.authorize).toHaveBeenCalled()
+      expect(saveFile).toHaveBeenCalledTimes(authorized ? 1 : 0)
+    })
+
+    it.each([true, false])("retries the open only if the user signs in (signed in: %s)", (authorized) => {
+      const provider = mockProvider(authorized)
+
+      client.confirmAuthorizeAndOpen(provider, { id: "file-id" })
+
+      expect(provider.authorize).toHaveBeenCalled()
+      expect(provider.openSaved).toHaveBeenCalledTimes(authorized ? 1 : 0)
+    })
+  })
+
   describe("importDataDialog", () => {
     it("passes the import settings to the UI and the imported data to the callback", () => {
       const client = new CloudFileManagerClient()

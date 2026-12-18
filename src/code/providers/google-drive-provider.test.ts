@@ -254,6 +254,15 @@ describe('GoogleDriveProvider', () => {
       expect(authCallback).toHaveBeenCalledWith(false)
     })
 
+    it('reports not signed in when the user does not grant every scope', async () => {
+      g.google.accounts.oauth2.hasGrantedAllScopes.mockReturnValue(false)
+      const authCallback = jest.fn()
+      provider.authorize(authCallback)
+      await receiveToken()
+
+      expect(authCallback).toHaveBeenCalledWith(false)
+    })
+
     it('stores the token and reports success when fetching the user name fails', async () => {
       userinfoGet.mockImplementation(() => Promise.reject(new Error('userinfo failed')))
       const authCallback = jest.fn()
@@ -314,6 +323,18 @@ describe('GoogleDriveProvider', () => {
         expect(xhrSend).toHaveBeenCalledTimes(1)
         expect(callback).toHaveBeenCalledTimes(1)
         expect(callback.mock.calls[0][0]).toBeNull()
+      })
+
+      it('reports an error when the user signs in without granting every scope', async () => {
+        g.google.accounts.oauth2.hasGrantedAllScopes.mockReturnValue(false)
+        const callback = jest.fn()
+        await provider.load(fileMetadata(), callback)
+        await flush()
+        await confirmSignIn()
+
+        expect(xhrSend).not.toHaveBeenCalled()
+        expect(callback).toHaveBeenCalledTimes(1)
+        expect(callback.mock.calls[0][0]).toEqual(expect.any(String))
       })
 
       it('reports an error when the user dismisses the sign-in prompt', async () => {

@@ -578,7 +578,8 @@ class CloudFileManagerClient {
     const rejectCallback = () => this.disconnectCurrentFile()
     // trigger authorize() from confirmation dialog to avoid popup blockers
     return this.confirm(tr("~CONFIRM.AUTHORIZE_OPEN"), () => {
-        return provider.authorize(() => {
+        return provider.authorize((authorized: boolean) => {
+          if (!authorized) return
           this._event('willOpenFile', {op: "confirmAuthorizeAndOpen"})
           return provider.openSaved(providerParams, (err: string | null, content: any, metadata: CloudMetadata) => {
             if (err) {
@@ -672,7 +673,8 @@ class CloudFileManagerClient {
     let rejectCallback = () => {this.disconnectCurrentFile()}
     // trigger authorize() from confirmation dialog to avoid popup blockers
     return this.confirm(tr("~CONFIRM.AUTHORIZE_SAVE"), () => {
-      return this.state.metadata.provider.authorize(() => {
+      return this.state.metadata.provider.authorize((authorized: boolean) => {
+        if (!authorized) return
         return this.saveFile(stringContent, this.state.metadata, callback)
       })
     },

@@ -616,11 +616,14 @@ class GoogleDriveProvider extends ProviderInterface {
     return this.waitForAPILoad().then(() => {
 
       this.tokenClient.callback = (tokenResponse: any) => {
-        if (tokenResponse?.error) {
-          // e.g. the user denied access; the waiting caller decides what to show
+        // Sign-in failed (e.g. the user denied access or withheld a scope); the waiting caller decides what to show.
+        const reportNotSignedIn = () => {
           if (typeof this.authCallback === 'function') {
             this.authCallback(false)
           }
+        }
+        if (tokenResponse?.error) {
+          reportNotSignedIn()
           return
         }
 
@@ -648,6 +651,7 @@ class GoogleDriveProvider extends ProviderInterface {
             .then(reportSuccess)
         } else {
           setGoogleDriveAuthorizationDialogState?.({ apiLoadState: ELoadState.missingScopes })
+          reportNotSignedIn()
         }
       }
 
