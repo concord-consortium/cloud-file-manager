@@ -4,6 +4,7 @@ import { CFMGoogleDriveProviderOptions } from '../app-options'
 import { CloudFileManagerClient } from '../client'
 import { createReactClassFactory } from '../create-react-factory'
 import tr, { getDefaultLang } from '../utils/translate'
+import { resolveModalZIndex } from '../views/modal-z-index'
 import { providerTestIdName, withTestId } from '../utils/testids'
 import {
   AuthorizedOptions,
@@ -99,6 +100,35 @@ function watchForGooglePickerOverlay(): MutationObserver {
   return observer
 }
 
+// Google's own z-index for the Picker's backdrop; its dialog sits one above.
+const kGooglePickerZIndex = 1000
+const kGooglePickerZIndexStyleId = 'cfm-google-picker-z-index'
+
+/**
+ * Keep the Google Picker in front of CFM's dialogs and alerts when the app raises
+ * them (ui.modalZIndex) past Google's own z-index. Never lowers the Picker.
+ *
+ * This uses a stylesheet rule rather than an inline style because the Picker adds
+ * its identifying classes after inserting its elements (see watchForGooglePickerOverlay).
+ * `!important` overrides any inline z-index Google sets.
+ */
+function raiseGooglePickerAbove(alertZIndex: number) {
+  let style = document.getElementById(kGooglePickerZIndexStyleId)
+  // The rule is shared by every CFM client on the page, so keep the highest level any has asked for.
+  const backdropZIndex = Math.max(alertZIndex + 10, Number(style?.dataset.zIndex) || 0)
+  // Google's own z-index already keeps the Picker in front.
+  if (backdropZIndex <= kGooglePickerZIndex) return
+  if (!style) {
+    style = document.createElement('style')
+    style.id = kGooglePickerZIndexStyleId
+    document.head.appendChild(style)
+  }
+  style.dataset.zIndex = String(backdropZIndex)
+  style.textContent =
+    `body > .picker.picker-dialog-bg { z-index: ${backdropZIndex} !important; }\n` +
+    `body > .picker.picker-dialog { z-index: ${backdropZIndex + 1} !important; }`
+}
+
 const GoogleFileDialogTabView = createReactClassFactory({
   displayName: 'GoogleFileDialogTabView',
 
@@ -139,7 +169,13 @@ const GoogleFileDialogTabView = createReactClassFactory({
   isSave() { return !this.isOpen() },
 
   showPicker(mode: "file" | "folder") {
-    const { options, readableMimetypes } = this.props.provider
+    const { provider } = this.props
+    if (!provider.authToken) {
+      // ask the user to sign in, then open the picker
+      return provider.authorized((authorized: boolean) => authorized && this.showPicker(mode),
+                                 { forceAuthorization: true })
+    }
+    const { options, readableMimetypes } = provider
     const { apiKey, appId } = options
     const mimeTypes = mode === "file" ? readableMimetypes.join(",") : "nonsense-mimetype-to-filter-out-files/kajhdflkajfhaslkdjfhasdlfkjhsdfkljh"
 
@@ -184,7 +220,7 @@ const GoogleFileDialogTabView = createReactClassFactory({
       .setLocale(getDefaultLang())
       .setDeveloperKey(apiKey)
       .setAppId(appId)
-      .setOAuthToken(this.props.provider.authToken.access_token)
+      .setOAuthToken(provider.authToken.access_token)
       .setTitle(mode === "file" ? tr("~GOOGLE_DRIVE.SELECT_A_FILE") : tr("~GOOGLE_DRIVE.SELECT_A_FOLDER"))
       .addView(myDriveView)
       .addView(sharedView)
@@ -468,6 +504,8 @@ class GoogleDriveProvider extends ProviderInterface {
     (typeof options?.apiKey === 'string')
   static IMMEDIATE = true
   static SHOW_POPUP = false
+  // how long sign-in waits for the user's name before reporting success without it
+  static USER_NAME_WAIT_MS = 3000
   static gisLoadPromise: Promise<unknown> = null
   static gapiLoadPromise: Promise<unknown> = null
   static apiLoadPromise: Promise<unknown> = null
@@ -531,6 +569,9 @@ class GoogleDriveProvider extends ProviderInterface {
     this.mimeType = this.options.mimeType || "text/plain"
     this.readableMimetypes = this.options.readableMimetypes
 
+    // The rule applies to any Picker opened later, so write it while the app's options are known.
+    raiseGooglePickerAbove(resolveModalZIndex(client?.appOptions?.ui?.modalZIndex).alert)
+
     this.apiLoadState = ELoadState.notLoaded
     this.waitForAPILoad()
       .then(() => this.apiLoadState = ELoadState.loaded)
@@ -544,9 +585,6 @@ class GoogleDriveProvider extends ProviderInterface {
    */
   authorized(authCallback: ((authorized: boolean) => void), options?: AuthorizedOptions) {
     if (!(authCallback == null)) { this.authCallback = authCallback }
-    if (this.apiLoadState === ELoadState.loaded && !authCallback) {
-      return gapi.client.getToken() !== null
-    }
     if (authCallback) {
       if (this.authToken) {
         return authCallback(true)
@@ -562,7 +600,10 @@ class GoogleDriveProvider extends ProviderInterface {
             confirmKind: 'google-login',
             callback: () => {
               return this.doAuthorize(GoogleDriveProvider.SHOW_POPUP)
-            }
+            },
+            // Dismissing the prompt declines to sign in. Report it after the prompt has closed,
+            // because closing it would also clear any prompt the caller opens in response.
+            rejectCallback: () => setTimeout(() => authCallback(false))
           })
         } else {
           return this.doAuthorize(GoogleDriveProvider.IMMEDIATE)
@@ -577,23 +618,42 @@ class GoogleDriveProvider extends ProviderInterface {
     return this.waitForAPILoad().then(() => {
 
       this.tokenClient.callback = (tokenResponse: any) => {
+        // Sign-in failed (e.g. the user denied access or withheld a scope); the waiting caller decides what to show.
+        const reportNotSignedIn = () => {
+          if (typeof this.authCallback === 'function') {
+            this.authCallback(false)
+          }
+        }
         if (tokenResponse?.error) {
-          // TODO: show error (future story #183842099)
+          reportNotSignedIn()
           return
         }
 
         const params = [tokenResponse, ...this.scopes.split(" ")]
         const hasGrantedAllScopes = google.accounts.oauth2.hasGrantedAllScopes.apply(null, params)
         if (hasGrantedAllScopes) {
-          gapi.client.oauth2.userinfo.get().then(({ result }: any) => {
-            this.user = result
-            this.authToken = tokenResponse
-            if (typeof this.authCallback === 'function') {
-              this.authCallback(true)
+          // Store the token right away, so the picker and loader can use it.
+          this.authToken = tokenResponse
+          // Report to the caller waiting now, even if another caller is stored before the name arrives.
+          const authCallback = this.authCallback
+          let reported = false
+          const reportSuccess = () => {
+            if (reported) return
+            reported = true
+            clearTimeout(userNameTimer)
+            if (typeof authCallback === 'function') {
+              authCallback(true)
             }
-          })
+          }
+          // The user's name is only displayed, so sign-in waits briefly for it, then goes on without it.
+          const userNameTimer = setTimeout(reportSuccess, GoogleDriveProvider.USER_NAME_WAIT_MS)
+          Promise.resolve()
+            .then(() => gapi.client.oauth2.userinfo.get())
+            .then(({ result }: any) => { this.user = result }, () => { /* sign in without the name */ })
+            .then(reportSuccess)
         } else {
           setGoogleDriveAuthorizationDialogState?.({ apiLoadState: ELoadState.missingScopes })
+          reportNotSignedIn()
         }
       }
 
@@ -635,6 +695,13 @@ class GoogleDriveProvider extends ProviderInterface {
 
   load(metadata: CloudMetadata, callback: ProviderLoadCallback) {
     return this.waitForAPILoad().then(() => {
+      if (!this.authToken) {
+        // ask the user to sign in, then load the file
+        return this.authorized((authorized: boolean) => authorized
+                                 ? this.loadFile(metadata, callback)
+                                 : callback(tr("~GOOGLE_DRIVE.UNABLE_TO_LOAD")),
+                               { forceAuthorization: true })
+      }
       return this.loadFile(metadata, callback)
     })
   }
