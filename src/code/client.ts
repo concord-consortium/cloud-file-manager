@@ -70,6 +70,7 @@ export interface ConfirmDialogParams {
   yesTitle?: string
   noTitle?: string
   hideNoButton?: boolean
+  /** @deprecated Has no effect and will be removed in a future release. */
   hideTitleText?: boolean
   confirmKind?: string
   callback?: () => void
