@@ -113,13 +113,15 @@ const kGooglePickerZIndexStyleId = 'cfm-google-picker-z-index'
  * `!important` overrides any inline z-index Google sets.
  */
 function raiseGooglePickerAbove(alertZIndex: number) {
-  const backdropZIndex = Math.max(kGooglePickerZIndex, alertZIndex + 10)
   let style = document.getElementById(kGooglePickerZIndexStyleId)
   if (!style) {
     style = document.createElement('style')
     style.id = kGooglePickerZIndexStyleId
     document.head.appendChild(style)
   }
+  // The rule is shared by every CFM client on the page, so keep the highest level any has asked for.
+  const backdropZIndex = Math.max(kGooglePickerZIndex, alertZIndex + 10, Number(style.dataset.zIndex) || 0)
+  style.dataset.zIndex = String(backdropZIndex)
   style.textContent =
     `body > .picker.picker-dialog-bg { z-index: ${backdropZIndex} !important; }\n` +
     `body > .picker.picker-dialog { z-index: ${backdropZIndex + 1} !important; }`
@@ -500,6 +502,8 @@ class GoogleDriveProvider extends ProviderInterface {
     (typeof options?.apiKey === 'string')
   static IMMEDIATE = true
   static SHOW_POPUP = false
+  // how long sign-in waits for the user's name before reporting success without it
+  static USER_NAME_WAIT_MS = 3000
   static gisLoadPromise: Promise<unknown> = null
   static gapiLoadPromise: Promise<unknown> = null
   static apiLoadPromise: Promise<unknown> = null
@@ -595,8 +599,9 @@ class GoogleDriveProvider extends ProviderInterface {
             callback: () => {
               return this.doAuthorize(GoogleDriveProvider.SHOW_POPUP)
             },
-            // dismissing the prompt declines to sign in
-            rejectCallback: () => authCallback(false)
+            // Dismissing the prompt declines to sign in. Report it after the prompt has closed,
+            // because closing it would also clear any prompt the caller opens in response.
+            rejectCallback: () => setTimeout(() => authCallback(false))
           })
         } else {
           return this.doAuthorize(GoogleDriveProvider.IMMEDIATE)
@@ -612,7 +617,10 @@ class GoogleDriveProvider extends ProviderInterface {
 
       this.tokenClient.callback = (tokenResponse: any) => {
         if (tokenResponse?.error) {
-          // TODO: show error (future story #183842099)
+          // e.g. the user denied access; the waiting caller decides what to show
+          if (typeof this.authCallback === 'function') {
+            this.authCallback(false)
+          }
           return
         }
 
@@ -623,15 +631,21 @@ class GoogleDriveProvider extends ProviderInterface {
           this.authToken = tokenResponse
           // Report to the caller waiting now, even if another caller is stored before the name arrives.
           const authCallback = this.authCallback
-          // The user's name is only displayed, so failing to get it doesn't block sign-in.
+          let reported = false
+          const reportSuccess = () => {
+            if (reported) return
+            reported = true
+            clearTimeout(userNameTimer)
+            if (typeof authCallback === 'function') {
+              authCallback(true)
+            }
+          }
+          // The user's name is only displayed, so sign-in waits briefly for it, then goes on without it.
+          const userNameTimer = setTimeout(reportSuccess, GoogleDriveProvider.USER_NAME_WAIT_MS)
           Promise.resolve()
             .then(() => gapi.client.oauth2.userinfo.get())
             .then(({ result }: any) => { this.user = result }, () => { /* sign in without the name */ })
-            .then(() => {
-              if (typeof authCallback === 'function') {
-                authCallback(true)
-              }
-            })
+            .then(reportSuccess)
         } else {
           setGoogleDriveAuthorizationDialogState?.({ apiLoadState: ELoadState.missingScopes })
         }

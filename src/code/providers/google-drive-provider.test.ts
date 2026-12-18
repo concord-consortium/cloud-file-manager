@@ -206,10 +206,50 @@ describe('GoogleDriveProvider', () => {
       expect(provider.authorized(undefined)).toBe(false)
     })
 
-    it('reports not signed in when the user dismisses the sign-in prompt', async () => {
+    it('reports not signed in when the user dismisses the sign-in prompt, after the prompt closes', async () => {
       const authCallback = jest.fn()
       provider.authorized(authCallback, { forceAuthorization: true })
-      await dismissSignIn()
+      // The client may open another prompt in response, which the closing prompt would otherwise clear.
+      lastConfirmDialog().rejectCallback?.()
+      expect(authCallback).not.toHaveBeenCalled()
+
+      await flush()
+      expect(authCallback).toHaveBeenCalledWith(false)
+    })
+
+    describe('when the user name never arrives', () => {
+      // run pending promise callbacks without relying on (fake) timers
+      const flushMicrotasks = async () => { for (let i = 0; i < 10; i++) await Promise.resolve() }
+
+      beforeEach(() => { jest.useFakeTimers() })
+      afterEach(() => { jest.useRealTimers() })
+
+      it('reports success after a short wait, once', async () => {
+        let resolveUserinfo: (value: any) => void = () => undefined
+        userinfoGet.mockReturnValue(new Promise(resolve => { resolveUserinfo = resolve }))
+        const authCallback = jest.fn()
+        provider.authorize(authCallback)
+        await flushMicrotasks()
+        provider.tokenClient.callback(token)
+        await flushMicrotasks()
+        expect(authCallback).not.toHaveBeenCalled()
+
+        jest.advanceTimersByTime(GoogleDriveProvider.USER_NAME_WAIT_MS)
+        await flushMicrotasks()
+        expect(authCallback).toHaveBeenCalledWith(true)
+
+        // a name that arrives late is still stored, without reporting success again
+        resolveUserinfo({ result: { name: 'Test User' } })
+        await flushMicrotasks()
+        expect(provider.user).toEqual({ name: 'Test User' })
+        expect(authCallback).toHaveBeenCalledTimes(1)
+      })
+    })
+
+    it('reports not signed in when the token response is an error', async () => {
+      const authCallback = jest.fn()
+      provider.authorize(authCallback)
+      await receiveToken({ error: 'access_denied' })
 
       expect(authCallback).toHaveBeenCalledWith(false)
     })
@@ -352,6 +392,14 @@ describe('GoogleDriveProvider', () => {
         createProvider({ dialog: 1450, alert: 1460 })
 
         expect(document.querySelectorAll('#cfm-google-picker-z-index')).toHaveLength(1)
+      })
+
+      it("never lowers the Picker below a level another provider asked for", () => {
+        createProvider({ dialog: 1450, alert: 1460 })
+        createProvider()
+        const dialog = addPickerElement('picker-dialog')
+
+        expect(zIndexOf(dialog)).toBe('1471')
       })
 
       it("keeps Google's stacking order when the app's alerts are already below it", () => {
