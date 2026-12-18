@@ -477,6 +477,27 @@ describe("CloudFileManagerClient", () => {
                                            "authorize-save")
       expect(client.shouldAutoSave()).toBeFalsy()
     })
+
+    it.each([401, 403, 404])("asks the user to sign in, and doesn't autosave while the prompt is open, " +
+                            "when a save fails with %d", (statusCode) => {
+      const provider = {
+        authorized: jest.fn((callback: (authorized: boolean) => void) => callback(true)),
+        isAuthorizationRequired: () => true,
+        can: () => true,
+        save: jest.fn((content: any, metadata: any, callback: any) => callback("error", statusCode))
+      } as any
+      client.appOptions = {}
+      client.state.metadata = new CloudMetadata({ type: CloudMetadata.File, provider })
+      expect(client.shouldAutoSave()).toBeTruthy()
+
+      client.saveContent("content")
+
+      expect(provider.save).toHaveBeenCalled()
+      expect(confirm).toHaveBeenCalledWith(expect.anything(), expect.any(Function), expect.any(Function),
+                                           "authorize-save")
+      expect(client.isSaveInProgress()).toBe(false)
+      expect(client.shouldAutoSave()).toBeFalsy()
+    })
   })
 
   describe("importDataDialog", () => {
