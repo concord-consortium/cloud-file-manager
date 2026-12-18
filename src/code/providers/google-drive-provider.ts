@@ -434,11 +434,12 @@ const GoogleDriveAuthorizationDialog = createReactClassFactory({
   // unmounted components, which doesn't work and triggers a React warning.
 
   UNSAFE_componentWillMount() {
-    return this.props.provider.waitForAPILoad().then(() => {
+    const updateLoadState = () => {
       if (this._isMounted) {
         return this.setState({ apiLoadState: this.props.provider.apiLoadState })
       }
-    })
+    }
+    return this.props.provider.waitForAPILoad().then(updateLoadState, updateLoadState)
   },
 
   componentDidMount() {
@@ -506,6 +507,8 @@ class GoogleDriveProvider extends ProviderInterface {
   static SHOW_POPUP = false
   // how long sign-in waits for the user's name before reporting success without it
   static USER_NAME_WAIT_MS = 3000
+  // how long Google's API modules may take to load before Drive is reported unavailable
+  static MODULE_LOAD_TIMEOUT_MS = 30000
   static gisLoadPromise: Promise<unknown> = null
   static gapiLoadPromise: Promise<unknown> = null
   static apiLoadPromise: Promise<unknown> = null
@@ -573,9 +576,11 @@ class GoogleDriveProvider extends ProviderInterface {
     raiseGooglePickerAbove(resolveModalZIndex(client?.appOptions?.ui?.modalZIndex).alert)
 
     this.apiLoadState = ELoadState.notLoaded
-    this.waitForAPILoad()
-      .then(() => this.apiLoadState = ELoadState.loaded)
-      .catch(() => this.apiLoadState = ELoadState.errored)  // eslint-disable-line @typescript-eslint/dot-notation
+    // Record the result in one step, so callers that wait for the load afterward see it.
+    this.waitForAPILoad().then(
+      () => this.apiLoadState = ELoadState.loaded,
+      () => this.apiLoadState = ELoadState.errored
+    )
   }
 
   /**
@@ -590,6 +595,10 @@ class GoogleDriveProvider extends ProviderInterface {
         return authCallback(true)
       } else {
         if (options?.forceAuthorization) {
+          // Signing in can't succeed, so say why rather than asking.
+          if (this.apiLoadState === ELoadState.errored) {
+            return this.showConnectionError()
+          }
           return this.client.confirmDialog({
             className: 'login-to-google-confirm-dialog',
             title: tr('~PROVIDER.GOOGLE_DRIVE'),
@@ -615,17 +624,14 @@ class GoogleDriveProvider extends ProviderInterface {
   }
 
   doAuthorize(immediate: boolean) {
+    // A failed load is reported to this call's caller (a later call may replace this.authCallback),
+    // unless the user asked to sign in, who is shown the error instead.
+    const callerAuthCallback = this.authCallback
     return this.waitForAPILoad().then(() => {
 
       this.tokenClient.callback = (tokenResponse: any) => {
-        // Sign-in failed (e.g. the user denied access or withheld a scope); the waiting caller decides what to show.
-        const reportNotSignedIn = () => {
-          if (typeof this.authCallback === 'function') {
-            this.authCallback(false)
-          }
-        }
         if (tokenResponse?.error) {
-          reportNotSignedIn()
+          this.reportNotSignedIn()
           return
         }
 
@@ -653,14 +659,33 @@ class GoogleDriveProvider extends ProviderInterface {
             .then(reportSuccess)
         } else {
           setGoogleDriveAuthorizationDialogState?.({ apiLoadState: ELoadState.missingScopes })
-          reportNotSignedIn()
+          this.reportNotSignedIn()
         }
       }
 
       if (!immediate) {
         this.tokenClient.requestAccessToken({ prompt: this.promptForConsent ? 'consent' : '' })
       }
+    }, () => {
+      if (!immediate) {
+        // the user asked to sign in, so say why it can't happen
+        this.showConnectionError()
+      } else if (typeof callerAuthCallback === 'function') {
+        callerAuthCallback(false)
+      }
     })
+  }
+
+  // Google Drive is unavailable for the rest of the page's life, so the caller isn't told to retry.
+  private showConnectionError() {
+    this.client.alert(tr("~GOOGLE_DRIVE.ERROR_CONNECTING_MESSAGE"), () => this.client.ready())
+  }
+
+  // Sign-in failed (e.g. the user denied access or closed the popup); the waiting caller decides what to show.
+  private reportNotSignedIn() {
+    if (typeof this.authCallback === 'function') {
+      this.authCallback(false)
+    }
   }
 
   authorize(callback: any) {
@@ -690,7 +715,7 @@ class GoogleDriveProvider extends ProviderInterface {
   save(content: any, metadata: CloudMetadata, callback: ProviderSaveCallback) {
     return this.waitForAPILoad().then(() => {
       return this.saveFile(content, metadata, callback)
-    })
+    }, () => callback(tr("~GOOGLE_DRIVE.ERROR_CONNECTING_MESSAGE")))
   }
 
   load(metadata: CloudMetadata, callback: ProviderLoadCallback) {
@@ -703,7 +728,7 @@ class GoogleDriveProvider extends ProviderInterface {
                                { forceAuthorization: true })
       }
       return this.loadFile(metadata, callback)
-    })
+    }, () => callback(tr("~GOOGLE_DRIVE.ERROR_CONNECTING_MESSAGE")))
   }
 
   can(capability: ECapabilities, metadata?: CloudMetadata) {
@@ -720,7 +745,7 @@ class GoogleDriveProvider extends ProviderInterface {
         fileId: metadata.providerData.id
       })
       return request.execute((result: any) => callback?.(result?.error))
-    })
+    }, () => callback?.(tr("~GOOGLE_DRIVE.ERROR_CONNECTING_MESSAGE")))
   }
 
   rename(metadata: CloudMetadata, newName: string, callback?: (err: string | null, metadata?: CloudMetadata) => void) {
@@ -739,7 +764,7 @@ class GoogleDriveProvider extends ProviderInterface {
           return callback?.(null, metadata)
         }
       })
-    })
+    }, () => callback?.(tr("~GOOGLE_DRIVE.ERROR_CONNECTING_MESSAGE")))
   }
 
   close(metadata: CloudMetadata, callback: ProviderCloseCallback) { }
@@ -795,42 +820,69 @@ class GoogleDriveProvider extends ProviderInterface {
     return true
   }
 
+  // Google's scripts can load without setting themselves up (e.g. in Facebook's in-app browser) or be blocked;
+  // both reject the load promise.
   waitForAPILoad() {
     return GoogleDriveProvider.apiLoadPromise || (GoogleDriveProvider.apiLoadPromise = Promise.all([this.waitForGISLoad(), this.waitForGAPILoad()]))
   }
 
   private waitForGAPILoad() {
     return GoogleDriveProvider.gapiLoadPromise || (GoogleDriveProvider.gapiLoadPromise = new Promise<void>((resolve, reject) => {
+      // run a script or loader callback, turning a throw into a rejection
+      const guard = (fn: () => void) => () => {
+        try { fn() } catch (e) { reject(e) }
+      }
       const script = document.createElement('script')
       script.src = "https://apis.google.com/js/api.js"
-      script.onload = () => {
-        gapi.load("client", () => {
-          gapi.load('client:picker', () => {
+      script.onload = guard(() => {
+        if (typeof window.gapi?.load !== 'function') {
+          throw new Error("Google API script loaded without gapi.load")
+        }
+        // gapi.load fetches each module separately, and reports a failed or slow fetch only to these handlers.
+        const loadModule = (name: string, callback: () => void) => gapi.load(name, {
+          callback: guard(callback),
+          onerror: () => reject(new Error(`Google API module ${name} failed to load`)),
+          timeout: GoogleDriveProvider.MODULE_LOAD_TIMEOUT_MS,
+          ontimeout: () => reject(new Error(`Google API module ${name} timed out`))
+        })
+        loadModule("client", () => {
+          loadModule('client:picker', () => {
             gapi.client.init({})
-              .then(() => {
-                gapi.client.load("https://www.googleapis.com/discovery/v1/apis/drive/v3/rest")
+              .then(() => Promise.all([
+                gapi.client.load("https://www.googleapis.com/discovery/v1/apis/drive/v3/rest"),
                 gapi.client.load('https://www.googleapis.com/discovery/v1/apis/oauth2/v1/rest')
-                resolve()
-              })
+              ]))
+              .then(() => resolve())
               .catch(reject)  // eslint-disable-line @typescript-eslint/dot-notation
           })
         })
-      }
+      })
+      script.onerror = () => reject(new Error("Google API script failed to load"))
       document.head.appendChild(script)
     }))
   }
 
   private waitForGISLoad() {
-    return GoogleDriveProvider.gisLoadPromise || (GoogleDriveProvider.gisLoadPromise = new Promise<void>((resolve) => {
+    return GoogleDriveProvider.gisLoadPromise || (GoogleDriveProvider.gisLoadPromise = new Promise<void>((resolve, reject) => {
       const script = document.createElement('script')
       script.src = "https://accounts.google.com/gsi/client"
       script.onload = () => {
-        this.tokenClient = google.accounts.oauth2.initTokenClient({
-          client_id: this.clientId,
-          scope: this.scopes
-        })
-        resolve()
+        try {
+          if (typeof window.google?.accounts?.oauth2?.initTokenClient !== 'function') {
+            throw new Error("Google sign-in script loaded without google.accounts.oauth2")
+          }
+          this.tokenClient = google.accounts.oauth2.initTokenClient({
+            client_id: this.clientId,
+            scope: this.scopes,
+            // Google reports a sign-in popup that was closed or blocked here, not through the token callback.
+            error_callback: () => this.reportNotSignedIn()
+          })
+          resolve()
+        } catch (e) {
+          reject(e)
+        }
       }
+      script.onerror = () => reject(new Error("Google sign-in script failed to load"))
       document.head.appendChild(script)
     }))
   }
