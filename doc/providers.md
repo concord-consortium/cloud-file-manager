@@ -13,9 +13,6 @@ Available provider names:
 - testProvider
 - url-provider
 
-Legacy providers:
-- LegacyGoogleDriveProvider (googleDrive)
-
 ## postMessage
 This is a special provider. It should **not** be added to the client's list of providers when the client configures the CFM. 
 
